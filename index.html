@@ -317,6 +317,53 @@
       .grid-3 { gap: 8px; }
     }
 
+    /* ── 排班管理首頁（2026-11-30 方向 A：待處理優先） ── */
+    .adm-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .adm-pill { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:2px 9px; font-size:12px; font-weight:700; white-space:nowrap; }
+    .adm-pill svg { width:13px; height:13px; }
+    .adm-pill.draft { background:#EDE0D4; color:#3C5464; }
+    .adm-pill.live { background:rgba(60,84,100,.12); color:#3C5464; }
+    .adm-pill.need { background:#F8E7DD; color:#B5562F; }
+    .adm-btn { display:inline-flex; align-items:center; gap:6px; border-radius:9px; padding:7px 12px; font-size:13px; font-weight:700; border:1.5px solid var(--border); background:#FFF; color:var(--teal); cursor:pointer; white-space:nowrap; }
+    .adm-btn svg { width:15px; height:15px; }
+    .adm-btn.pri { background:var(--yellow); border-color:var(--yellow); color:var(--teal); }
+    .adm-btn.ghost { border-color:transparent; background:none; color:#3C5464; padding:6px 6px; }
+    .adm-grid { display:grid; grid-template-columns:1fr; gap:14px; align-items:start; }
+    .adm-card { background:#FFF; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+    .adm-sect { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; }
+    .adm-h3 { font-size:15px; font-weight:700; display:flex; align-items:center; gap:7px; color:var(--teal); }
+    .adm-h3 svg { width:17px; height:17px; }
+    .adm-note { font-size:12px; color:var(--muted); padding:0 16px 10px; margin-top:-4px; }
+    .adm-row { display:grid; grid-template-columns:32px minmax(0,1fr) auto; column-gap:12px; align-items:center; padding:13px 16px; border-top:1px solid var(--border-light); }
+    .adm-ic { width:32px; height:32px; border-radius:9px; display:grid; place-items:center; align-self:start; }
+    .adm-ic svg { width:16px; height:16px; }
+    .adm-ic.req { background:#EDE0D4; color:#8A5A33; }
+    .adm-ic.need { background:#F8E7DD; color:#B5562F; }
+    .adm-ic.todo { background:rgba(60,84,100,.1); color:#3C5464; }
+    .adm-t { font-weight:700; font-size:14px; overflow-wrap:anywhere; }
+    .adm-d { font-size:12.5px; color:#3C5464; margin-top:2px; overflow-wrap:anywhere; }
+    .adm-acts { display:flex; gap:6px; }
+    .adm-more { display:block; width:100%; padding:11px; border:none; border-top:1px solid var(--border-light); background:none; color:#3C5464; font-size:13px; font-weight:700; cursor:pointer; }
+    .adm-done { padding:26px 16px; text-align:center; color:#3C5464; font-size:14px; }
+    .adm-done svg { width:26px; height:26px; display:block; margin:0 auto 6px; }
+    .adm-bar { height:8px; border-radius:99px; background:#EDE0D4; overflow:hidden; margin:2px 16px 6px; }
+    .adm-bar i { display:block; height:100%; background:#3C5464; }
+    .adm-sess { padding:11px 16px; border-top:1px solid var(--border-light); }
+    .adm-sess-top { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+    .adm-roles { display:grid; grid-template-columns:52px 1fr; gap:3px 10px; font-size:13px; margin:0; }
+    .adm-roles dt { color:var(--muted); }
+    .adm-roles dd { margin:0; overflow-wrap:anywhere; }
+    .adm-roles dd.miss { color:#B5562F; font-weight:700; }
+    .adm-back { display:inline-flex; align-items:center; gap:5px; background:none; border:none; color:#3C5464; font-size:13px; font-weight:700; cursor:pointer; padding:4px 0; }
+    .adm-back svg { width:15px; height:15px; }
+    @media (max-width: 520px) {
+      .adm-row { grid-template-columns:32px minmax(0,1fr); }
+      .adm-acts { grid-column:2; margin-top:8px; }
+    }
+    @media (min-width: 1040px) {
+      .adm-grid { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+    }
+
     /* 平板／桌機 ≥ 700px：加寬容器、排班 grid 與名冊用雙欄（#6 響應式） */
     @media (min-width: 700px) {
       .header-inner, .nav-inner, .main { max-width: 760px; }
@@ -586,7 +633,8 @@
     let schedRosterLoading = false;
     let schedOverviewData = null;    // { period, slots, grid }
     let schedOverviewLoading = false;
-    let schedOverviewSubView = 'status'; // 'status' | 'grid'
+    let schedOverviewSubView = 'home'; // 'home'（待處理首頁）| 'status' | 'grid'
+    let schedAdminLanded_ = false;     // admin 這次開網頁第一次進排班 → 直接落在總覽首頁
     let schedUnfilledData = null;    // { unfilled: [{rowIndex, name}] }
     let schedOverviewSig = '';       // 上次總覽資料簽章，poll 比對有無變化用
     let schedOverviewPollTimer = null; // 總覽自動同步 interval
@@ -772,7 +820,7 @@ function toggleRole() {
       html += '<div style="font-size:13px;font-weight:700;color:var(--muted);margin-bottom:8px;letter-spacing:0.5px">近況紀錄（' + (p.notes ? p.notes.length : 0) + ' 筆）</div>';
       if (p.notes && p.notes.length > 0) {
         p.notes.forEach(n => {
-          const metaParts = [n.date, n.submitter ? esc(n.submitter) : ''].filter(Boolean);
+          const metaParts = [esc(n.date), n.submitter ? esc(n.submitter) : ''].filter(Boolean);
           const meta = metaParts.join(' · ') + (n.session ? ' ' + sessionTagHTML(n.session) : '');
           html += '<div class="note-item"><div style="font-size:11px;color:var(--yellow-dark);margin-bottom:3px;font-weight:500">' + meta + '</div><div style="font-size:14px;color:#444;line-height:1.5">' + esc(n.text) + '</div></div>';
         });
@@ -1127,7 +1175,7 @@ function toggleRole() {
               const bigUrl = p.photo.replace('sz=w400', 'sz=w2000');
               html += '<div style="text-align:center;margin-bottom:12px"><img src="' + p.photo + '" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid var(--yellow-light);cursor:zoom-in" onclick="openPhotoLightbox(\'' + bigUrl + '\')" alt="點擊放大"></div>';
             }
-            html += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">性別: ' + (p.gender || '未知') + ' · 最近更新: ' + (p.date || '') + ' · 記錄者: ' + esc(p.submitter) + '</div>';
+            html += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">性別: ' + esc(p.gender || '未知') + ' · 最近更新: ' + esc(p.date || '') + ' · 記錄者: ' + esc(p.submitter) + '</div>';
             // identity 靠姓名字串，同名的人會被歸成同一張卡；無法安全自動拆開，改成提醒夥伴自己判讀
             if (p.ambiguous) {
               html += '<div style="display:flex;gap:8px;align-items:flex-start;background:#FFF6E0;border:1.5px solid #E8C765;border-radius:12px;padding:10px 12px;margin-bottom:10px">'
@@ -1140,7 +1188,7 @@ function toggleRole() {
               const showAll = expandedNotes.has(idx);
               const visible = showAll ? p.notes : p.notes.slice(0, 3);
               visible.forEach(n => {
-                const metaParts = [n.date, n.submitter ? esc(n.submitter) : ''].filter(Boolean);
+                const metaParts = [esc(n.date), n.submitter ? esc(n.submitter) : ''].filter(Boolean);
                 const meta = metaParts.join(' · ') + (n.session ? ' ' + sessionTagHTML(n.session) : '');
                 // 卡片有歧義時，每筆補上當時記錄的性別/地區，讓夥伴一眼分得出哪幾筆是同一位
                 let sub = '';
@@ -3332,9 +3380,9 @@ function toggleRole() {
 
     function _schedAdminTabBar_() {
       const tabs = [
+        { key:'overview', label:'總覽' },
         { key:'fill', label:'我的排班' },
         { key:'mine', label:'我的服事' },
-        { key:'overview', label:'總覽' },
         { key:'staff', label:'管理名單' }
       ];
       let h = '<div style="display:flex;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden">';
@@ -3348,6 +3396,7 @@ function toggleRole() {
     }
 
     function renderScheduleTab(el) {
+      if (isAdmin && !schedAdminLanded_) { schedAdminLanded_ = true; schedSubView = 'overview'; schedOverviewSubView = 'home'; }
       let html = '<div class="anim-fade">';
       html += '<div class="section-title">服事排班</div>';
       // Admin 可直接進入管理名單，不需先選人
@@ -3856,34 +3905,186 @@ function toggleRole() {
       if (!schedOverviewData) return '<div style="text-align:center;padding:40px;color:var(--muted)">載入失敗 <button onclick="schedOverviewRefresh()" style="margin-left:8px;background:none;border:1.5px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--teal)">重試</button></div>';
       if (!schedOverviewData.period) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px">目前沒有開放的排班期別</div>';
       const period = schedOverviewData.period;
-      let h = '';
-      h += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">';
-      h += '<div style="font-size:12px;color:var(--muted)">' + period.startDate + ' — ' + period.endDate + '</div>';
-      h += '<button onclick="schedOverviewRefresh()" style="background:none;border:1.5px solid var(--border);border-radius:6px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer">重新整理</button>';
+      const md_ = function(ds) { const d = String(ds).split('-'); return parseInt(d[1], 10) + '/' + parseInt(d[2], 10); };
+      let h = '<div class="adm-head">';
+      h += '<span style="font-size:13px;color:var(--muted)">' + md_(period.startDate) + '–' + md_(period.endDate) + '</span>';
+      h += period.published
+        ? '<span class="adm-pill live">' + lucide('check') + '已發布</span>'
+        : '<span class="adm-pill draft">尚未發布</span>';
+      h += '<button class="adm-btn ghost" onclick="schedOverviewRefresh()" title="重新整理">' + lucide('rotate-cw') + '</button>';
+      h += period.published
+        ? '<button class="adm-btn" style="margin-left:auto" onclick="schedTogglePublish(false)">取消發布</button>'
+        : '<button class="adm-btn pri" style="margin-left:auto" onclick="schedTogglePublish(true)">' + lucide('send') + '發布 Final 排班</button>';
       h += '</div>';
-      // ── 發布狀態 + 發布／取消發布（點 4：發布後夥伴端改動走申請調整）──
-      if (period.published) {
-        h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#E8F5E9;border:1.5px solid #A5D6A7;border-radius:10px;padding:9px 12px;margin-bottom:12px">';
-        h += '<div style="font-size:12px;color:#2E7D32;font-weight:700">✓ 已發布｜夥伴改動會走「申請調整」</div>';
-        h += '<button onclick="schedTogglePublish(false)" style="background:none;border:1.5px solid #A5D6A7;border-radius:6px;padding:3px 10px;font-size:12px;color:#2E7D32;cursor:pointer;white-space:nowrap">取消發布</button>';
-        h += '</div>';
-      } else {
-        h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#FFF8E1;border:1.5px solid #FCE588;border-radius:10px;padding:9px 12px;margin-bottom:12px">';
-        h += '<div style="font-size:12px;color:#7A6320">尚未發布｜夥伴可自由填寫意願</div>';
-        h += '<button onclick="schedTogglePublish(true)" style="background:var(--teal);border:none;border-radius:6px;padding:5px 12px;font-size:12px;color:#FFF;font-weight:700;cursor:pointer;white-space:nowrap">發布 Final 排班</button>';
-        h += '</div>';
-      }
-      const ovTabs = [{ key:'status', label:'填寫狀況' }, { key:'grid', label:'排班 grid' }];
-      h += '<div style="display:flex;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden">';
-      ovTabs.forEach(function(t, i) {
-        const active = schedOverviewSubView === t.key;
-        const border = i < ovTabs.length-1 ? 'border-right:1.5px solid var(--border);' : '';
-        h += '<button onclick="schedOverviewSwitchView(\'' + t.key + '\')" style="flex:1;padding:10px;border:none;' + border + 'font-size:14px;font-weight:' + (active?'700':'400') + ';background:' + (active?'var(--black)':'#FFF') + ';color:' + (active?'var(--yellow)':'var(--muted)') + ';cursor:pointer">' + t.label + '</button>';
+      if (period.published) h += '<div style="font-size:12px;color:var(--muted);margin:-8px 0 12px">已發布：夥伴改動會走「申請調整」</div>';
+      if (schedOverviewSubView === 'home') return h + renderSchedAdminHome_();
+      // 子頁：回首頁＋整期排班／填寫狀況切換
+      h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">';
+      h += '<button class="adm-back" onclick="schedOverviewSwitchView(\'home\')">' + lucide('arrow-left') + '回到待處理</button>';
+      [{ key:'grid', label:'整期排班' }, { key:'status', label:'填寫狀況' }].forEach(function(t) {
+        const on = schedOverviewSubView === t.key;
+        h += '<button onclick="schedOverviewSwitchView(\'' + t.key + '\')" class="adm-btn" style="' + (on ? 'background:var(--teal);border-color:var(--teal);color:#FFF;' : '') + (t.key === 'grid' ? 'margin-left:auto' : '') + '">' + t.label + '</button>';
       });
       h += '</div>';
       if (schedOverviewSubView === 'status') return h + renderSchedFillStatus_();
       if (schedOverviewSubView === 'grid') return h + renderSchedAdminGrid_();
       return h;
+    }
+
+    // ── 管理首頁資料：每場缺哪些角色、誰勾了沒被排、誰申請調整 ──
+    function _schedAdminModel_() {
+      const d = schedOverviewData;
+      const period = d.period;
+      const roles = ((period && period.openableRoles && period.openableRoles.length) ? period.openableRoles : ['IT', 'Rally', '主持'])
+        .slice().sort(function(a, b) { return _schedRoleRank_(a) - _schedRoleRank_(b); });
+      const today = localDateStr();
+      const grid = d.grid || {};
+      const assignedCount = {};
+      const filled = {};
+      Object.keys(grid).forEach(function(k) {
+        grid[k].forEach(function(c) {
+          filled[c.personRowIndex] = true;
+          if (c.adminRole) assignedCount[c.personRowIndex] = (assignedCount[c.personRowIndex] || 0) + 1;
+        });
+      });
+      const slots = (d.slots || []).map(function(sl) {
+        const key = sl.date + '|' + sl.session;
+        const byRole = {}, pool = [], reqs = [], seen = {};
+        (grid[key] || []).forEach(function(c) {
+          const st = String(c.status || '');
+          if (st === 'change_requested') reqs.push(c);
+          if (st === 'available' || st === 'assigned' || st === 'change_requested') {
+            _splitRoles_(c.adminRole).forEach(function(r) { (byRole[r] = byRole[r] || []).push(c.name); });
+            if (!c.adminRole && st !== 'change_requested' && !seen[c.personRowIndex]) { seen[c.personRowIndex] = 1; pool.push(c); }
+          }
+        });
+        return { date: sl.date, session: sl.session, byRole: byRole, pool: pool, reqs: reqs,
+                 missing: roles.filter(function(r) { return !byRole[r]; }), future: sl.date >= today };
+      });
+      const unfilled = (schedUnfilledData && schedUnfilledData.unfilled) || [];
+      return { period: period, roles: roles, slots: slots, assignedCount: assignedCount, filledN: Object.keys(filled).length, unfilled: unfilled };
+    }
+    function _schedSlotLabel_(date, session) {
+      const d = String(date).split('-');
+      return parseInt(d[1], 10) + '/' + parseInt(d[2], 10) + ' ' + sessName(session);
+    }
+    function _qaJ_(v) { return JSON.stringify(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function renderSchedAdminHome_() {
+      const M = _schedAdminModel_();
+      const fut = M.slots.filter(function(x) { return x.future; });
+      const reqRows = [];
+      fut.forEach(function(x) { x.reqs.forEach(function(c) { reqRows.push({ x: x, c: c }); }); });
+      const missRows = fut.filter(function(x) { return x.missing.length; });
+      const todoN = reqRows.length + missRows.length + (M.unfilled.length ? 1 : 0);
+      const encRoles = _qaJ_(M.roles);
+      const SHOW = M.period.published ? 6 : 3; // 還沒發布時大部分場次都缺人，只露 3 場，其他收進整期排班
+      let h = '<div class="adm-grid"><div class="adm-card">';
+      h += '<div class="adm-sect"><span class="adm-h3">' + lucide('inbox') + '要你處理</span>';
+      if (todoN) h += '<span class="adm-pill need">' + todoN + ' 件</span>';
+      h += '<button class="adm-btn ghost" style="margin-left:auto" onclick="schedOverviewSwitchView(\'grid\')">' + lucide('table') + '看整期排班</button></div>';
+      if (!M.period.published && missRows.length) h += '<div class="adm-note">還沒發布，大家還在填；缺人的先參考就好。</div>';
+      if (!todoN) h += '<div class="adm-done">' + lucide('check-circle') + '都處理好了：沒有申請調整、每場都排滿、大家都填了</div>';
+      reqRows.forEach(function(r) {
+        const c = r.c, x = r.x;
+        h += '<div class="adm-row"><div class="adm-ic req">' + lucide('repeat') + '</div><div>';
+        h += '<div class="adm-t">' + esc(c.name) + ' 申請調整 · ' + esc(_schedSlotLabel_(x.date, x.session)) + '</div>';
+        h += '<div class="adm-d">' + (c.note ? '「' + esc(c.note) + '」' : '沒有寫原因') + '</div></div><div class="adm-acts">';
+        h += '<button class="adm-btn" onclick="schedOpenAssign(' + c.personRowIndex + ',' + _qaJ_(c.name) + ',' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + encRoles + ',' + _qaJ_(c.adminRole || '') + ')">處理</button>';
+        h += '<button class="adm-btn" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">' + lucide('user-plus') + '找人替補</button>';
+        h += '</div></div>';
+      });
+      missRows.slice(0, SHOW).forEach(function(x) {
+        h += '<div class="adm-row"><div class="adm-ic need">' + lucide('user-x') + '</div><div>';
+        h += '<div class="adm-t">' + esc(_schedSlotLabel_(x.date, x.session)) + ' 缺 ' + esc(x.missing.join('、')) + '</div>';
+        h += '<div class="adm-d">' + (x.pool.length ? '勾了這場、還沒排角色的有 ' + x.pool.length + ' 位' : '還沒有人勾這場') + '</div></div><div class="adm-acts">';
+        h += '<button class="adm-btn" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">' + lucide('user-plus') + '指派</button>';
+        h += '</div></div>';
+      });
+      if (missRows.length > SHOW) h += '<button class="adm-more" onclick="schedOverviewSwitchView(\'grid\')">還有 ' + (missRows.length - SHOW) + ' 場缺人，看整期排班</button>';
+      if (M.unfilled.length) {
+        const names = M.unfilled.map(function(u) { return u.name; });
+        h += '<div class="adm-row"><div class="adm-ic todo">' + lucide('clock') + '</div><div>';
+        h += '<div class="adm-t">' + names.length + ' 位還沒填意願</div>';
+        h += '<div class="adm-d">' + esc(names.slice(0, 6).join('、')) + (names.length > 6 ? ' 等' : '') + '</div></div><div class="adm-acts">';
+        h += '<button class="adm-btn" onclick="schedCopyUnfilled(' + _qaJ_(names) + ')">' + lucide('copy') + '複製名單</button>';
+        h += '</div></div>';
+      }
+      h += '</div><div style="display:grid;gap:14px">';
+      // 填寫進度
+      const total = M.filledN + M.unfilled.length;
+      const pct = total ? Math.round(M.filledN / total * 100) : 0;
+      h += '<div class="adm-card"><div class="adm-sect"><span class="adm-h3">' + lucide('list-checks') + '填寫進度</span>';
+      h += '<button class="adm-btn ghost" style="margin-left:auto" onclick="schedOverviewSwitchView(\'status\')">每個人</button></div>';
+      h += '<div class="adm-bar"><i style="width:' + pct + '%"></i></div>';
+      h += '<div style="font-size:12px;color:var(--muted);padding:0 16px 14px"><b style="font-size:15px;color:var(--teal)">' + M.filledN + '</b> / ' + total + ' 位已填</div></div>';
+      // 最近一週
+      const weeks = schedGroupByWeek(fut);
+      h += '<div class="adm-card">';
+      if (!weeks.length) {
+        h += '<div class="adm-sect"><span class="adm-h3">' + lucide('calendar') + '這週</span></div><div class="adm-done" style="padding-top:8px">這期已經沒有接下來的場次</div>';
+      } else {
+        const wk = weeks[0].slots.map(function(s) { return M.slots.filter(function(x) { return x.date === s.date && x.session === s.session; })[0]; });
+        const first = wk[0], last = wk[wk.length - 1];
+        const md = function(ds) { const d = ds.split('-'); return parseInt(d[1], 10) + '/' + parseInt(d[2], 10); };
+        h += '<div class="adm-sect" style="padding-bottom:4px"><span class="adm-h3">' + lucide('calendar') + '最近一週 ' + md(first.date) + (last.date !== first.date ? '–' + md(last.date) : '') + '</span></div>';
+        wk.forEach(function(x) {
+          h += '<div class="adm-sess"><div class="adm-sess-top"><b style="font-size:14px">' + esc(sessName(x.session)) + '</b>';
+          h += x.missing.length ? '<span class="adm-pill need">缺 ' + x.missing.length + '</span>' : '<span class="adm-pill live">' + lucide('check') + '齊了</span>';
+          h += '<span style="margin-left:auto;font-size:12px;color:var(--muted)">Host ' + x.pool.length + ' 位</span></div><dl class="adm-roles">';
+          M.roles.forEach(function(r) {
+            const n = x.byRole[r];
+            h += '<dt>' + esc(r) + '</dt>' + (n ? '<dd>' + esc(n.join('、')) + '</dd>' : '<dd class="miss" style="cursor:pointer" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">還沒排</dd>');
+          });
+          h += '</dl></div>';
+        });
+      }
+      h += '</div></div></div>';
+      return h;
+    }
+
+    // 挑人彈窗：列出勾了這場、還沒排角色的人，這期排最少次的在最上面；點名字 → 既有的角色指派
+    function schedOpenSlotPool(date, session) {
+      if (!adminToken) { showToast('請先登入 Admin'); return; }
+      const M = _schedAdminModel_();
+      const x = M.slots.filter(function(s) { return s.date === date && s.session === session; })[0];
+      if (!x) return;
+      let modal = document.getElementById('schedSlotPoolModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'schedSlotPoolModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:610;display:flex;align-items:flex-end;justify-content:center';
+        modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
+        document.body.appendChild(modal);
+      }
+      const pool = x.pool.slice().sort(function(a, b) {
+        return ((M.assignedCount[a.personRowIndex] || 0) - (M.assignedCount[b.personRowIndex] || 0)) || String(a.name).localeCompare(String(b.name), 'zh-Hant');
+      });
+      let h = '<div style="background:#FDFCF9;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;box-sizing:border-box;max-height:80vh;display:flex;flex-direction:column">';
+      h += '<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px;flex-shrink:0"></div>';
+      h += '<div style="font-size:15px;font-weight:700">' + esc(_schedSlotLabel_(date, session)) + (x.missing.length ? ' 缺 ' + esc(x.missing.join('、')) : '') + '</div>';
+      h += '<div style="font-size:13px;color:var(--muted);margin:2px 0 12px">勾了這場的人，這期排最少次的在最上面</div>';
+      h += '<div style="overflow-y:auto;flex:1;min-height:60px">';
+      if (!pool.length) h += '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">還沒有人勾這場，可以從下面加入其他夥伴</div>';
+      pool.forEach(function(c) {
+        const n = M.assignedCount[c.personRowIndex] || 0;
+        const tags = (c.roles || []).map(function(r) { return '<span style="font-size:11px;border-radius:5px;padding:0 6px;background:rgba(60,84,100,.08);color:#3C5464;white-space:nowrap;flex-shrink:0">' + esc(r) + '</span>'; }).join('');
+        h += '<button data-pool-row="' + c.personRowIndex + '" data-pool-name="' + esc(c.name) + '" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:11px 10px;border:none;border-bottom:1px solid var(--border);background:#FFF;cursor:pointer;font-size:14px">';
+        h += '<span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(c.name) + '</span>' + tags;
+        h += '<span style="margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;flex-shrink:0">這期排 ' + n + ' 次</span></button>';
+      });
+      h += '</div>';
+      h += '<button id="schedSlotPoolOther" class="adm-btn" style="margin-top:12px;justify-content:center;width:100%;padding:11px">' + lucide('user-plus') + '加入其他夥伴（沒勾這場的人）</button>';
+      h += '</div>';
+      modal.innerHTML = h;
+      modal.querySelectorAll('button[data-pool-row]').forEach(function(b) {
+        b.onclick = function() {
+          modal.style.display = 'none';
+          schedOpenAssign(parseInt(b.getAttribute('data-pool-row'), 10), b.getAttribute('data-pool-name'), date, session, M.roles, '');
+        };
+      });
+      document.getElementById('schedSlotPoolOther').onclick = function() { modal.style.display = 'none'; schedOpenAddPerson(date, session); };
+      modal.style.display = 'flex';
     }
 
     function renderSchedFillStatus_() {
@@ -4100,6 +4301,17 @@ function toggleRole() {
         calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
         'check-circle': '<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
         camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+        repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+        'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>',
+        inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        table: '<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+        'list-checks': '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+        'rotate-cw': '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
         'user-plus': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
         'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
       };
@@ -4664,7 +4876,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·c96da3';
+      var VERSION = '2026-11-30·8e490b';
       var applying = false;
 
       function showUpdatedToast(ver) {
