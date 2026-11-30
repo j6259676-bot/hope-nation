@@ -364,6 +364,33 @@
     .adm-roles dd.miss { color:#B5562F; font-weight:700; }
     .adm-back { display:inline-flex; align-items:center; gap:5px; background:none; border:none; color:#3C5464; font-size:13px; font-weight:700; cursor:pointer; padding:4px 0; }
     .adm-back svg { width:15px; height:15px; }
+    /* ── 服事夥伴填意願（2026-11-30 方向 A） ── */
+    .sf-who { display:inline-flex; align-items:center; gap:6px; background:#FFF; border:1.5px solid var(--border); border-radius:999px; padding:7px 12px; font-size:14px; font-weight:700; color:var(--teal); cursor:pointer; max-width:70%; }
+    .sf-who span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sf-who svg { width:15px; height:15px; flex-shrink:0; }
+    .sf-list { margin-bottom:12px; }
+    .sf-past { display:flex; align-items:center; justify-content:center; gap:4px; width:100%; border:none; background:none; padding:10px; font-size:13px; color:var(--muted); cursor:pointer; }
+    .sf-wk { display:grid; grid-template-columns:58px minmax(0,1fr); column-gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--border-light); }
+    .sf-list > .sf-wk:first-child { border-top:none; }
+    .sf-wk.past { opacity:.55; }
+    .sf-d { font-weight:700; font-size:15px; color:var(--teal); }
+    .sf-d small { display:block; font-weight:400; font-size:11.5px; color:var(--muted); }
+    .sf-cells { display:grid; gap:6px; }
+    .sf-cell { min-height:46px; border-radius:10px; border:1.5px solid var(--border); background:#FFF; color:var(--muted); font-size:14px; font-weight:700; cursor:pointer; line-height:1.25; padding:4px 2px; }
+    .sf-cell b { display:block; font-size:11px; font-weight:700; opacity:.75; }
+    .sf-cell.yes { background:var(--yellow); border-color:var(--yellow); color:var(--black); }
+    .sf-cell.no { background:#F8E7DD; border-color:transparent; color:#B5562F; }
+    .sf-cell.req { background:#EDE0D4; border-color:#C8956A; color:#8A5A33; }
+    .sf-roles { grid-column:2; display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    .sf-submit { position:sticky; bottom:calc(8px + var(--safe-bottom)); padding-top:8px; }
+    .sf-none { display:block; margin:10px auto 0; border:none; background:none; color:var(--muted); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+    .sf-grid { display:block; }
+    @media (min-width: 1040px) {
+      .sf-grid { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:16px; align-items:start; }
+      .sf-side { position:sticky; top:72px; }
+      .sf-submit { position:static; padding-top:0; }
+    }
+
     /* ── 整期總表（2026-11-30 方向 B） ── */
     .adm-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
     .adm-search { display:flex; align-items:center; gap:6px; background:#FFF; border:1.5px solid var(--border); border-radius:10px; padding:0 10px; flex:1 1 220px; min-width:0; }
@@ -676,7 +703,8 @@
     let schedAddStaffInput = '';
     let schedStaffSessionFilter = localStorage.getItem('schedStaffSessionFilter') || '全部'; // 名單依場次篩選（點 6）
     let schedSessionFocus = localStorage.getItem('schedSessionFocus') || '全部'; // 場次焦點：全部/9:30/11:30/2:00，套用我的服事+一起服事+總覽
-    let schedShowHelp = localStorage.getItem('schedShowHelp') !== 'false'; // 預設展開
+    let schedShowHelp = localStorage.getItem('schedShowHelp2') === 'true'; // 2026-11-30 起預設收起，從摘要的「怎麼填」打開
+    let schedShowPastWeeks = false;  // 已經過去的週預設收起
     let schedSubmitState = '';        // 確認送出按鈕狀態：'' | 'sending' | 'done'
     // Admin 總覽
     let schedRosterData = null;      // 公開名冊 { period, slots, roster }（點 7）
@@ -2983,7 +3011,8 @@ function toggleRole() {
     }
 
     function renderSchedMain() {
-      let h = '<div style="display:flex;align-items:center;justify-content:space-between;background:var(--teal);border-radius:12px;padding:10px 14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px"><div style="width:8px;height:8px;border-radius:50%;background:var(--yellow)"></div><div style="color:#FFF;font-size:15px;font-weight:700">' + esc(schedPersonName) + '</div></div><button onclick="schedClearPerson()" style="background:rgba(255,255,255,0.12);border:none;border-radius:8px;color:rgba(255,255,255,0.6);padding:6px 10px;font-size:12px;cursor:pointer">切換</button></div>';
+      // 2026-11-30 頁頭收成一列：名字（點開＝固定場次、換人）＋期別狀態
+      let h = '<div class="adm-head" id="sfHead"><button class="sf-who" onclick="schedOpenMeSheet()">' + lucide('user') + '<span>' + esc(schedPersonName) + '</span>' + lucide('chevron-down') + '</button><span id="sfPeriodLine" style="font-size:13px;color:var(--muted)"></span></div>';
       // admin 管理名單子視圖不需要 period 資料
       if (schedSubView === 'staff') return h + renderSchedAdminStaff();
       if (!schedViewData) { return h + (schedLoading ? '<div style="text-align:center;padding:40px;color:var(--muted)">載入中…</div>' : '<div style="text-align:center;padding:40px;color:var(--muted)">載入失敗，請重新整理</div>'); }
@@ -2992,8 +3021,8 @@ function toggleRole() {
       // 期別切換（多期並行才出現；只有一期時完全維持舊版樣貌）
       if (schedPeriods === null && !schedPeriodsLoading) schedLoadPeriods();
       h += renderSchedPeriodSwitch_(period);
-      const pStatus = period.published ? ' · 已發布' : ' · 填寫中';
-      h += '<div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px">' + period.startDate + ' — ' + period.endDate + pStatus + '</div>';
+      const md2_ = function(ds) { const d = String(ds).split('-'); return parseInt(d[1], 10) + '/' + parseInt(d[2], 10); };
+      h = h.replace('<span id="sfPeriodLine" style="font-size:13px;color:var(--muted)"></span>', '<span style="font-size:13px;color:var(--muted)">' + (schedMyFocusSessions_(period).length === 1 ? esc(sessName(schedMyFocusSessions_(period)[0])) : md2_(period.startDate) + '–' + md2_(period.endDate)) + ' · ' + (period.published ? '已發布' : '填寫中') + '</span>');
       if (isAdmin) {
         h += _schedAdminTabBar_();
       } else {
@@ -3010,7 +3039,7 @@ function toggleRole() {
         h += '</div>';
       }
       // 場次焦點篩選（各自專注自己的場次）：套用我的服事 / 一起服事 / 總覽
-      if (schedSubView === 'fill' || schedSubView === 'roster' || schedSubView === 'overview') {
+      if (schedSubView === 'roster') {
         h += renderSchedSessionFocus_(period);
       }
       if (schedSubView === 'fill') return h + renderSchedFillView(period);
@@ -3098,7 +3127,7 @@ function toggleRole() {
 
     function schedToggleHelp() {
       schedShowHelp = !schedShowHelp;
-      localStorage.setItem('schedShowHelp', schedShowHelp ? 'true' : 'false');
+      localStorage.setItem('schedShowHelp2', schedShowHelp ? 'true' : 'false');
       renderScheduleTab(document.getElementById('mainContent'));
     }
 
@@ -3108,7 +3137,7 @@ function toggleRole() {
       // 標題列（永遠可見）
       h += '<div onclick="schedToggleHelp()" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer;background:#FDFCF9">';
       h += '<div style="display:flex;align-items:center;gap:6px"><div style="width:18px;height:18px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;color:#FFF;font-size:11px;font-weight:700;flex-shrink:0">?</div><span style="font-size:13px;font-weight:700;color:var(--teal)">填寫說明</span></div>';
-      h += '<span style="font-size:12px;color:var(--muted)">' + (schedShowHelp ? '收起 ▲' : '展開 ▼') + '</span>';
+      h += '<span style="font-size:12px;color:var(--muted)">' + (schedShowHelp ? '收起' : '展開') + '</span>';
       h += '</div>';
 
       if (schedShowHelp) {
@@ -3160,9 +3189,17 @@ function toggleRole() {
       const allSessions = schedPeriodSessions_(period);
       const openRoles   = period.openableRoles || ['IT','Rally','主持'];
       const myFixed = schedMyFocusSessions_(period);
-      let showSessions = myFixed.length ? myFixed : allSessions;
-      if (schedSessionFocus !== '全部') showSessions = allSessions.filter(schedFocusHas_);
+      const showSessions = myFixed.length ? myFixed : allSessions;
       let h = '';
+      // 還沒設定固定場次、而且這期不只一場 → 先請他選（只出現這一次，之後從名字選單改）
+      if (schedMyFixedSessions === null && allSessions.length > 1) {
+        h += '<div class="adm-card" style="padding:14px 16px;margin-bottom:12px"><div style="font-size:14px;font-weight:700;color:var(--teal);margin-bottom:2px">你通常服事哪一場？</div>';
+        h += '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">選了之後下面只顯示這一場，之後可以點上面你的名字改。</div><div style="display:flex;gap:8px">';
+        allSessions.forEach(function(x) {
+          h += '<button onclick="schedToggleFixedSession(\'' + esc(x) + '\')" style="flex:1;min-width:0;padding:7px 0;min-height:48px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.25;border:1.5px solid var(--border);background:#FDFCF9;color:var(--teal)">' + sessPillLabel(x) + '</button>';
+        });
+        h += '</div></div>';
+      }
 
       // ── 新加開的場次：設了固定場次的人看不到，主動告訴他（例：12/7 起的週一 9:30）──
       if (myFixed.length) {
@@ -3195,108 +3232,79 @@ function toggleRole() {
         }
       });
       if (viewingActive) saveMyServeRole_(myServe);
-      h += '<div class="card" style="margin-bottom:12px;padding:14px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:' + (myServe.length?'10px':'0') + '"><div style="font-size:14px;font-weight:700;color:var(--teal)">我這期的服事</div><span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 9px;font-size:12px;font-weight:700">' + myServe.length + ' 場</span>'
-        + (myServe.length ? '<a class="my-pb-link" href="' + myPlaybookHref_() + '">看我的手冊' + lucide('chevron-right', 14) + '</a>' : '') + '</div>';
-      if (!myServe.length) {
-        h += '<div style="font-size:12px;color:var(--muted)">還沒選任何場次，往下點卡片把你能來的場次設成「可服事」。</div>';
-      } else {
-        h += '<div style="display:flex;flex-direction:column;gap:6px">';
+      const today_ = localDateStr();
+      const weeks_ = schedGroupByWeek(slots).map(function(week, wi) {
+        const ws = week.slots.filter(function(x) { return showSessions.indexOf(x.session) >= 0; });
+        const dates = [...new Set(ws.map(function(x) { return x.date; }))];
+        return { wi: wi, slots: ws, dates: dates, past: dates.length > 0 && dates[dates.length - 1] < today_,
+                 empty: ws.every(function(x) { const e = schedLocalEntries[x.date + '|' + x.session]; return !(e && e.status); }) };
+      }).filter(function(w) { return w.slots.length; });
+      const todoWeeks = weeks_.filter(function(w) { return !w.past && w.empty; }).length;
+      const anyAssigned = myServe.some(function(m) { return m.assigned; });
+      h += '<div class="adm-card" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap">';
+      h += '<span style="font-size:14px;color:var(--teal)"><b style="font-size:20px">' + myServe.length + '</b> 場可以服事</span>';
+      if (!period.published && todoWeeks) h += '<span style="font-size:13px;color:var(--muted)">還有 ' + todoWeeks + ' 週沒填</span>';
+      h += '<button class="adm-btn ghost" style="margin-left:auto" onclick="schedToggleHelp()">' + lucide('circle-help') + '怎麼填</button></div>';
+      if ((period.published || anyAssigned) && myServe.length) {
+        h += '<div style="border-top:1px solid var(--border-light);padding:10px 16px 12px;display:flex;flex-direction:column;gap:6px">';
         myServe.forEach(function(m) {
           const isHost = m.role === 'Host';
           h += '<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600;color:var(--black);min-width:78px">' + fmtDateDay(m.date) + '</span><span style="color:var(--muted);min-width:42px">' + esc(sessTime(m.session)) + '</span><a href="playbook.html#' + playbookIdForRole_(m.role) + '" title="看這個角色的手冊" style="text-decoration:none;' + (isHost ? 'background:#FFF;border:1px solid var(--border);color:var(--muted)' : 'background:var(--teal);color:#FFF') + ';border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">' + (m.assigned ? lucide('check', 11) + ' ' : '') + esc(m.role) + '</a></div>';
         });
-        h += '</div>';
+        h += '<a class="my-pb-link" style="margin-left:0;padding-left:0" href="' + myPlaybookHref_() + '">看我的手冊' + lucide('chevron-right', 14) + '</a></div>';
       }
       h += '</div>';
+      if (schedShowHelp) h += renderSchedHelp();
+      if (period.published) h += '<div style="font-size:12px;color:var(--muted);margin:-4px 0 10px">已發布：點場次會送出「申請調整」，管理者會再跟你確認。</div>';
 
-      // ── 區隔：以上是「我這期的服事」（含管理者指派），以下是「我的排班意願」 ──
-      h += '<div style="display:flex;align-items:center;gap:10px;margin:18px 0 12px"><div style="flex:1;height:1px;background:var(--border)"></div><span style="font-size:13px;font-weight:700;color:var(--black)">我的排班意願</span><div style="flex:1;height:1px;background:var(--border)"></div></div>';
-      h += '<div style="font-size:12px;color:var(--muted);margin:-4px 0 12px;text-align:center">' + (period.published ? '已發布期間，點場次會送出「申請調整」' : '點下方場次設定你能來的時間（這裡只記你的意願，不會被指派改動）') + '</div>';
-
-      // ── 填寫說明 ──
-      h += renderSchedHelp();
-
-      // ── 固定場次選擇（一次設定，記住偏好）──
-      h += '<div class="card" style="margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:var(--teal);margin-bottom:6px">我的固定場次</div>';
-      h += '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">選你每週通常會服事的場次</div>';
-      h += '<div style="display:flex;gap:8px">';
-      allSessions.forEach(function(s) {
-        const on = schedMyFixedSessions && schedMyFixedSessions.indexOf(s) >= 0;
-        h += '<button onclick="schedToggleFixedSession(\'' + esc(s) + '\')" style="flex:1;min-width:0;padding:7px 0;min-height:48px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.25;border:1.5px solid;' + (on ? 'background:var(--teal);color:#FFF;border-color:var(--teal);' : 'background:#FDFCF9;color:var(--muted);border-color:var(--border);') + '">' + sessPillLabel(s) + '</button>';
-      });
-      h += '</div></div>';
-
-      // ── 整期都不能（發布後隱藏，避免批次覆蓋已公布的 Final）──
-      if (!period.published) {
-        h += '<button onclick="schedUnavailableAll()" style="width:100%;padding:11px;background:none;border:1.5px dashed #E5998A;border-radius:12px;color:#C05040;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px">本期全部都不能服事</button>';
-      }
-
-      // ── 週卡片（每週角色各自選）──
-      schedGroupByWeek(slots).forEach(function(week, wi) {
-        const weekSlots = week.slots.filter(function(s) { return showSessions.indexOf(s.session) >= 0; });
-        if (!weekSlots.length) return;
-        const filled = weekSlots.every(function(s) { const e = schedLocalEntries[s.date+'|'+s.session]; return e && e.status; });
-        const hasAvail = weekSlots.some(function(s) { const e = schedLocalEntries[s.date+'|'+s.session]; return e && (e.status === 'available' || e.status === 'assigned'); });
-        h += '<div class="card" style="margin-bottom:8px;padding:14px">';
-        const weekDates = [...new Set(weekSlots.map(function(s) { return s.date; }))];
-        const multiDay = weekDates.length > 1;
-        h += '<div style="display:flex;align-items:center;margin-bottom:10px"><div style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:' + (filled ? '#4CAF7D' : 'var(--border)') + ';margin-right:8px"></div><div style="font-size:15px;font-weight:700">第 ' + (wi+1) + ' 週<span style="font-weight:400;color:var(--muted);font-size:13px"> · ' + weekDates.map(fmtDateDay).join('、') + '</span></div></div>';
+      // ── 週列表（2026-11-30：一張卡、一週一列；已經過去的週收起）──
+      const pastN_ = weeks_.filter(function(w) { return w.past; }).length;
+      h += '<div class="sf-grid"><div>';
+      h += '<div class="adm-card sf-list">';
+      if (pastN_) h += '<button class="sf-past" onclick="schedShowPastWeeks=!schedShowPastWeeks;renderScheduleTab(document.getElementById(\'mainContent\'))">' + (schedShowPastWeeks ? '收起已經過去的 ' + pastN_ + ' 週' : '已經過去的 ' + pastN_ + ' 週收起來了') + lucide('chevron-down', 14) + '</button>';
+      weeks_.forEach(function(w) {
+        if (w.past && !schedShowPastWeeks) return;
+        const weekSlots = w.slots;
+        const multiDay = w.dates.length > 1;
         const multiSlot = weekSlots.length > 1;
+        const hasAvail = weekSlots.some(function(x) { const e = schedLocalEntries[x.date+'|'+x.session]; return e && (e.status === 'available' || e.status === 'assigned'); });
+        const d0 = w.dates[0].split('-');
+        const wdays = w.dates.map(function(ds) { return '日一二三四五六'.charAt(new Date(ds + 'T00:00:00').getDay()); }).join('＋');
         const slotTag = function(slot) { const x = sessInfo(slot.session); return multiDay && x.dayName ? x.dayName.replace('週', '') + ' ' + x.time : x.time; };
-        h += '<div style="display:flex;gap:8px;margin-bottom:' + (hasAvail ? '10px' : '0') + '">';
+        h += '<div class="sf-wk' + (w.past ? ' past' : '') + '"><div class="sf-d">' + parseInt(d0[1], 10) + '/' + parseInt(d0[2], 10) + '<small>週' + wdays + '</small></div>';
+        h += '<div class="sf-cells" style="grid-template-columns:repeat(' + weekSlots.length + ',minmax(0,1fr))">';
         weekSlots.forEach(function(slot) {
           const e = schedLocalEntries[slot.date+'|'+slot.session];
-          // 排班意願只反映「我自己選的」狀態，不受管理者指派角色影響（指派只顯示在上方「我這期的服事」）
+          // 排班意願只反映「我自己選的」狀態，不受管理者指派角色影響
           const avail = e && (e.status==='available' || e.status==='assigned');
           const unavail = e && (e.status==='unavailable_all' || e.status==='unavailable');
           const changeReq = e && e.status==='change_requested';
-          // 狀態文字：可服事 / 休息 / 申請中 / 未填
-          let stateText, chipStyle;
-          if (changeReq) {
-            stateText = '申請中';
-            chipStyle = 'background:#FFF4E0;color:#B26A00;border-color:#F0B860;';
-          } else if (avail) {
-            stateText = '可服事';
-            chipStyle = 'background:var(--yellow);color:var(--black);border-color:var(--yellow);';
-          } else if (unavail) {
-            stateText = '休息';
-            chipStyle = 'background:#FEF0ED;color:#C05040;border-color:#E5998A;';
-          } else {
-            stateText = '未填';
-            chipStyle = 'background:#FDFCF9;color:#BDBDBD;border-color:#E0E0E0;font-weight:400;';
-          }
-          const sessionLabel = multiSlot ? '<div style="font-size:11px;opacity:0.6;margin-bottom:1px">' + esc(slotTag(slot)) + '</div>' : '';
-          h += '<button onclick="schedChipClick(\'' + slot.date + '\',\'' + slot.session + '\')" style="flex:1;padding:10px 0;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid;min-height:46px;line-height:1.3;' + chipStyle + '">' + sessionLabel + '<div>' + stateText + '</div></button>';
+          let stateText, cls;
+          if (changeReq) { stateText = '申請中'; cls = 'req'; }
+          else if (avail) { stateText = '可服事'; cls = 'yes'; }
+          else if (unavail) { stateText = '休息'; cls = 'no'; }
+          else { stateText = '未填'; cls = ''; }
+          h += '<button class="sf-cell ' + cls + '" onclick="schedChipClick(\'' + slot.date + '\',\'' + slot.session + '\')">' + (multiSlot ? '<b>' + esc(slotTag(slot)) + '</b>' : '') + '<span>' + stateText + '</span></button>';
         });
         h += '</div>';
-        // 角色 chip（每週 × 每場獨立統計）
+        // 角色 chip（可服事的場次才出現）
         if (hasAvail) {
           const takenRoles = schedViewData.takenRoles || {};
-          h += '<div style="margin-top:8px">';
-          h += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">預設接待 Host · 也能擔任以下特殊角色再勾選（選填）</div>';
+          h += '<div class="sf-roles">';
           weekSlots.forEach(function(slot) {
             const e = schedLocalEntries[slot.date+'|'+slot.session];
             if (!e || (e.status !== 'available' && e.status !== 'assigned')) return;
-            const cellKey = slot.date + '|' + slot.session;
-            const cellTaken = takenRoles[cellKey] || {};
+            const cellTaken = takenRoles[slot.date + '|' + slot.session] || {};
             const slotRoles = (e.roles && e.roles.length) ? e.roles : [];
-            h += multiSlot ? '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + esc(multiDay ? sessName(slot.session) : sessTime(slot.session)) + '</div>' : '';
-            h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:' + (multiSlot ? '10px' : '0') + '">';
+            h += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:12px;color:var(--muted)">' + (multiSlot ? esc(slotTag(slot)) + ' ' : '') + '也能擔任</span>';
             openRoles.forEach(function(role) {
               const mySelected = slotRoles.indexOf(role) >= 0;
               const otherCount = cellTaken[role] || 0;
-              let chipStyle, chipLabel;
-              if (mySelected) {
-                chipStyle = 'background:var(--teal);color:#FFF;border-color:var(--teal);';
-                chipLabel = role + (otherCount ? ' +' + otherCount : '');
-              } else if (otherCount > 0) {
-                chipStyle = 'background:#E8F5E9;color:#2E7D32;border-color:#A5D6A7;';
-                chipLabel = role + ' ' + lucide('check', 12);
-              } else {
-                chipStyle = 'background:#FFF;color:var(--muted);border-color:var(--border);';
-                chipLabel = role;
-              }
-              h += '<button onclick="schedToggleRole(\'' + slot.date + '\',\'' + slot.session + '\',\'' + role + '\')" style="padding:6px 12px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;border:1.5px solid;' + chipStyle + '">' + chipLabel + '</button>';
+              let st, label;
+              if (mySelected) { st = 'background:var(--teal);color:#FFF;border-color:var(--teal);'; label = role + (otherCount ? ' +' + otherCount : ''); }
+              else if (otherCount > 0) { st = 'background:#FFF;color:var(--muted);border-color:var(--border);'; label = role + ' 已有人'; }
+              else { st = 'background:#FFF;color:var(--teal);border-color:var(--border);'; label = role; }
+              h += '<button onclick="schedToggleRole(\'' + slot.date + '\',\'' + slot.session + '\',\'' + role + '\')" style="padding:4px 11px;border-radius:20px;font-size:12.5px;font-weight:600;cursor:pointer;border:1.5px solid;' + st + '">' + label + '</button>';
             });
             h += '</div>';
           });
@@ -3304,15 +3312,18 @@ function toggleRole() {
         }
         h += '</div>';
       });
+      h += '</div></div>';
 
       // ── 確認送出按鈕（醒目 CTA，狀態：可送出 / 送出中 / 已送出）──
       const availCount = Object.keys(schedLocalEntries).filter(function(k) { const e = schedLocalEntries[k]; return e && (e.status === 'available' || e.status === 'assigned'); }).length;
       let submitBg = 'var(--teal)', submitIcon = lucide('check-circle', 20), submitLabel;
       if (schedSubmitState === 'sending') { submitLabel = '送出中…'; submitIcon = ''; }
       else if (schedSubmitState === 'done') { submitBg = '#2E7D32'; submitLabel = '已送出，感謝你！'; }
-      else { submitLabel = availCount ? '確認送出（' + availCount + ' 個場次可服事）' : '確認送出'; }
-      h += '<div style="font-size:11px;color:var(--muted);text-align:center;margin:16px 0 6px">你的選擇會自動儲存，按下方按鈕確認送出</div>';
-      h += '<button id="schedSubmitBtn" onclick="schedCompleteFill()" style="width:100%;padding:16px;background:' + submitBg + ';color:#FFF;border:none;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 3px 10px rgba(29,41,46,.18)">' + submitIcon + '<span>' + submitLabel + '</span></button>';
+      else { submitLabel = availCount ? '送出（' + availCount + ' 場可以服事）' : '送出'; }
+      h += '<div class="sf-side"><div class="sf-submit">';
+      h += '<button id="schedSubmitBtn" onclick="schedCompleteFill()" style="width:100%;padding:15px;background:' + submitBg + ';color:#FFF;border:none;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 3px 10px rgba(29,41,46,.18)">' + submitIcon + '<span>' + submitLabel + '</span></button>';
+      if (!period.published) h += '<button class="sf-none" onclick="schedUnavailableAll()">這期都不能服事</button>';
+      h += '</div></div></div>'; // .sf-submit .sf-side .sf-grid
       return h;
     }
 
@@ -3676,6 +3687,34 @@ function toggleRole() {
       if (schedStaffId) localStorage.setItem('schedStaffId', schedStaffId);
       else localStorage.removeItem('schedStaffId');
       renderScheduleTab(document.getElementById('mainContent'));
+    }
+
+    function schedOpenMeSheet() {
+      let modal = document.getElementById('schedMeModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'schedMeModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:610;display:flex;align-items:flex-end;justify-content:center';
+        modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
+        document.body.appendChild(modal);
+      }
+      const period = schedViewData && schedViewData.period;
+      const all = period ? schedPeriodSessions_(period) : [];
+      let h = '<div style="background:#FDFCF9;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;box-sizing:border-box">';
+      h += '<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px"></div>';
+      h += '<div style="font-size:15px;font-weight:700">' + esc(schedPersonName) + '</div>';
+      h += '<div style="font-size:13px;color:var(--muted);margin:10px 0 8px">我通常服事的場次（可以選多場）</div><div style="display:flex;gap:8px;margin-bottom:16px">';
+      all.forEach(function(x) {
+        const on = schedMyFixedSessions && schedMyFixedSessions.indexOf(x) >= 0;
+        h += '<button data-fix="' + esc(x) + '" style="flex:1;min-width:0;padding:7px 0;min-height:48px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.25;border:1.5px solid;' + (on ? 'background:var(--teal);color:#FFF;border-color:var(--teal);' : 'background:#FFF;color:var(--muted);border-color:var(--border);') + '">' + sessPillLabel(x) + '</button>';
+      });
+      h += '</div><button id="schedMeSwitch" class="adm-btn" style="width:100%;justify-content:center;padding:11px">' + lucide('repeat') + '我不是 ' + esc(schedPersonName) + '，換人</button></div>';
+      modal.innerHTML = h;
+      modal.querySelectorAll('button[data-fix]').forEach(function(b) {
+        b.onclick = function() { schedToggleFixedSession(b.getAttribute('data-fix')); schedOpenMeSheet(); };
+      });
+      document.getElementById('schedMeSwitch').onclick = function() { modal.style.display = 'none'; schedClearPerson(); };
+      modal.style.display = 'flex';
     }
 
     function schedClearPerson() {
@@ -4415,6 +4454,8 @@ function toggleRole() {
         check: '<path d="M20 6 9 17l-5-5"/>',
         send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
         'rotate-cw': '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+        user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'circle-help': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
         users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
         'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
         'user-plus': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
@@ -4981,7 +5022,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·91d20d';
+      var VERSION = '2026-11-30·52ad15';
       var applying = false;
 
       function showUpdatedToast(ver) {
