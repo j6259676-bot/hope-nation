@@ -369,6 +369,12 @@
     .sf-who span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .sf-who svg { width:15px; height:15px; flex-shrink:0; }
     .sf-list { margin-bottom:12px; }
+    .sf-rrow { display:grid; grid-template-columns:44px minmax(0,1fr); column-gap:6px; overflow-wrap:anywhere; }
+    .sf-role { display:inline-block; font-size:11.5px; font-weight:700; color:var(--teal); }
+    .sf-role.host { color:var(--muted); }
+    .sf-me { background:var(--yellow); border-radius:5px; padding:0 4px; font-weight:700; }
+    .sf-rrow > .sf-me { justify-self:start; }
+    .sf-next { display:inline-block; margin-top:3px; font-size:10.5px; font-weight:700; color:var(--black); background:var(--yellow); border-radius:5px; padding:0 5px; }
     .sf-past { display:flex; align-items:center; justify-content:center; gap:4px; width:100%; border:none; background:none; padding:10px; font-size:13px; color:var(--muted); cursor:pointer; }
     .sf-wk { display:grid; grid-template-columns:58px minmax(0,1fr); column-gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--border-light); }
     .sf-list > .sf-wk:first-child { border-top:none; }
@@ -388,6 +394,10 @@
     @media (min-width: 1040px) {
       .sf-grid { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:16px; align-items:start; }
       .sf-side { position:sticky; top:72px; }
+      .sf-roster { display:grid; grid-template-columns:1fr 1fr; }
+      .sf-roster > .sf-past, .sf-roster > .adm-done { grid-column:1/-1; }
+      .sf-roster > .sf-wk:nth-of-type(2) { border-top:none; }
+      .sf-roster > .sf-wk:nth-child(odd) { border-left:1px solid var(--border-light); }
       .sf-submit { position:static; padding-top:0; }
     }
 
@@ -3039,9 +3049,7 @@ function toggleRole() {
         h += '</div>';
       }
       // 場次焦點篩選（各自專注自己的場次）：套用我的服事 / 一起服事 / 總覽
-      if (schedSubView === 'roster') {
-        h += renderSchedSessionFocus_(period);
-      }
+
       if (schedSubView === 'fill') return h + renderSchedFillView(period);
       if (schedSubView === 'roster') return h + renderSchedRoster();
       if (schedSubView === 'overview') return h + renderSchedAdminOverview();
@@ -3613,62 +3621,57 @@ function toggleRole() {
         .getPublicRoster(schedPeriodId);
     }
 
+    // 「一起服事」（2026-11-30 改版）：跟我的服事同一套——只看我的固定場次、過去的收起、一列一個主日、自己的名字標黃
+    let schedRosterShowPast = false;
     function renderSchedRoster() {
       if (schedRosterLoading) return '<div style="text-align:center;padding:40px;color:var(--muted)">載入中…</div>';
       if (!schedRosterData) { schedLoadRoster(); return '<div style="text-align:center;padding:40px;color:var(--muted)">載入中…</div>'; }
       const slots = schedRosterData.slots || [];
       const roster = schedRosterData.roster || {};
-      if (!slots.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px">目前沒有排班資料</div>';
+      if (!slots.length) return '<div class="adm-card adm-done">目前沒有排班資料</div>';
+      const period = schedRosterData.period || (schedViewData && schedViewData.period);
+      const mine = period ? schedMyFocusSessions_(period) : [];
+      const today = localDateStr();
       const byDate = {};
-      slots.forEach(function(s) {
-        if (!schedFocusHas_(s.session)) return; // 場次焦點過濾
-        if (!byDate[s.date]) byDate[s.date] = []; byDate[s.date].push(s.session);
+      slots.forEach(function(x) {
+        if (mine.length && mine.indexOf(x.session) < 0) return;
+        (byDate[x.date] = byDate[x.date] || []).push(x.session);
       });
-      const dayNames = ['日','一','二','三','四','五','六'];
       const dates = Object.keys(byDate).sort();
-      let h = '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">每個主日各場一起服事的夥伴，上方是已排定角色、下方是 Host（接待）</div>';
-      h += '<div class="sched-two-col">';
+      const pastN = dates.filter(function(d) { return d < today; }).length;
+      const nextDate = dates.filter(function(d) { return d >= today; })[0];
+      const me = String(schedPersonName || '').trim().toLowerCase();
+      const nameHtml = function(n) {
+        const isMe = me && String(n).trim().toLowerCase() === me;
+        return '<span' + (isMe ? ' class="sf-me"' : '') + '>' + esc(n) + '</span>';
+      };
+      let h = '<div class="adm-card sf-list sf-roster">';
+      if (pastN) h += '<button class="sf-past" onclick="schedRosterShowPast=!schedRosterShowPast;renderScheduleTab(document.getElementById(\'mainContent\'))">' + (schedRosterShowPast ? '收起已經過去的 ' + pastN + ' 次' : '已經過去的 ' + pastN + ' 次收起來了') + lucide('chevron-down', 14) + '</button>';
       dates.forEach(function(date) {
+        const past = date < today;
+        if (past && !schedRosterShowPast) return;
         const d = date.split('-');
-        const dayOfWeek = dayNames[new Date(date + 'T00:00:00').getDay()];
-        h += '<div style="margin-bottom:10px;border-radius:12px;overflow:hidden;border:1.5px solid var(--border)">';
-        h += '<div style="background:var(--black);color:var(--yellow);font-size:13px;font-weight:700;padding:9px 14px">' + parseInt(d[1]) + '/' + parseInt(d[2]) + '（' + dayOfWeek + '）</div>';
-        byDate[date].forEach(function(sess, si) {
+        const wd = '日一二三四五六'.charAt(new Date(date + 'T00:00:00').getDay());
+        const multi = byDate[date].length > 1;
+        h += '<div class="sf-wk' + (past ? ' past' : '') + '" style="align-items:start"><div class="sf-d">' + parseInt(d[1], 10) + '/' + parseInt(d[2], 10) + '<small>週' + wd + '</small>' + (date === nextDate ? '<span class="sf-next">下一次</span>' : '') + '</div><div style="display:flex;flex-direction:column;gap:8px;min-width:0">';
+        byDate[date].forEach(function(sess) {
           const people = roster[date + '|' + sess] || [];
-          const border = si < byDate[date].length-1 ? 'border-bottom:1px solid var(--border);' : '';
-          h += '<div style="padding:10px 14px;background:#FFF;' + border + '">';
-          // 場次標頭：比照管理者排班 grid（場次 + 黃色人數徽章）
-          h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</span><span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">' + people.length + ' 人</span></div>';
-          if (!people.length) {
-            h += '<div style="font-size:13px;color:#BDBDBD;font-style:italic">尚無人</div>';
-          } else {
-            // 比照管理者排班 grid：「已排定」（角色徽章＋名字）在上、「Host（接待）」在下，直項逐列易讀
-            // 每人每角色拆成獨立一列，依固定順序 Manager→主持→Rally→IT 排（一人多角色名字會重複，James 同意）
-            const hosts = people.filter(function(p){ return p.role === 'Host'; });
-            const roleRows = [];
-            people.filter(function(p){ return p.role !== 'Host'; }).forEach(function(p){
-              _splitRoles_(p.role).forEach(function(rr){ roleRows.push({ name: p.name, role: rr }); });
-            });
-            roleRows.sort(function(a, b){ return _schedRoleRank_(a.role) - _schedRoleRank_(b.role); });
-            if (roleRows.length) {
-              h += '<div style="font-size:10px;font-weight:700;color:var(--teal);letter-spacing:.5px;margin:2px 0 3px">已排定</div>';
-              roleRows.forEach(function(p){
-                const badge = '<span style="background:var(--teal);color:#FFF;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:700;flex-shrink:0">' + esc(p.role) + '</span>';
-                h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:#F2F8F7;margin-bottom:3px;flex-wrap:wrap">' + badge + '<span style="font-size:13px;font-weight:600">' + esc(p.name) + '</span></div>';
-              });
-            }
-            if (hosts.length) {
-              h += '<div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;margin:' + (roleRows.length ? '9px' : '2px') + ' 0 3px">Host（接待）</div>';
-              hosts.forEach(function(p){
-                h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 8px"><span style="font-size:13px;font-weight:600">' + esc(p.name) + '</span><span style="color:var(--muted);font-size:12px">Host</span></div>';
-              });
-            }
-          }
+          h += '<div style="font-size:13px;line-height:1.7;min-width:0">';
+          if (multi) h += '<div style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</div>';
+          if (!people.length) { h += '<span style="color:var(--muted)">還沒有人</span></div>'; return; }
+          const rows = [];
+          people.filter(function(p) { return p.role !== 'Host'; }).forEach(function(p) { _splitRoles_(p.role).forEach(function(r) { rows.push({ name: p.name, role: r }); }); });
+          rows.sort(function(a, b) { return _schedRoleRank_(a.role) - _schedRoleRank_(b.role); });
+          rows.forEach(function(r) { h += '<div class="sf-rrow"><span class="sf-role">' + esc(r.role) + '</span>' + nameHtml(r.name) + '</div>'; });
+          const hosts = people.filter(function(p) { return p.role === 'Host'; });
+          // 一行一位：管理者會截圖當週服事發到群組提醒，直項逐列最清楚（James 11/30）
+          hosts.forEach(function(p) { h += '<div class="sf-rrow"><span class="sf-role host">Host</span>' + nameHtml(p.name) + '</div>'; });
           h += '</div>';
         });
-        h += '</div>';
+        h += '</div></div>';
       });
-      h += '</div>'; // close .sched-two-col
+      if (!dates.some(function(d) { return d >= today; }) && !schedRosterShowPast) h += '<div class="adm-done">這期已經沒有接下來的主日了</div>';
+      h += '</div>';
       return h;
     }
 
@@ -5022,7 +5025,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·52ad15';
+      var VERSION = '2026-11-30·e8433a';
       var applying = false;
 
       function showUpdatedToast(ver) {
