@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --yellow: #F2C94C; --yellow-light: #FDF6E0; --yellow-dark: #D4A82E;
+      --yellow: #F2C94C; --yellow-light: #FDF6E0; --yellow-dark: #D4A82E; --sand: #C8956A;
       --teal: #2D3A3A; --steel: #5A7080; --black: #1E1E1E; --white: #FFFFFF;
       --bg: #F5F4F0; --border: #E5E2DA; --border-light: #EEEAE2; --muted: #9A9690;
       --safe-top: env(safe-area-inset-top);
@@ -105,6 +105,40 @@
       min-height: 48px;
     }
     .session-pill:active { transform: scale(0.96); }
+    .sp-day { display: block; font-size: 11px; font-weight: 700; opacity: 0.7; line-height: 1.2; }
+
+    /* ===== 紀錄頁（2026-11-29 方向 B：一行摘要＋底部抽屜）===== */
+    .record-ctx { background: var(--teal); color: #FFF; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
+    .record-ctx-text { flex: 1; min-width: 0; font-size: 15px; line-height: 1.6; }
+    .record-ctx-who { font-weight: 700; overflow-wrap: anywhere; }
+    .record-ctx-text b { color: var(--yellow); font-size: 17px; }
+    .record-ctx-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.4); background: transparent; color: #FFF; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .record-ctx-btn.primary { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
+    .record-ctx-btn:active { transform: scale(0.97); }
+    @media (min-width: 1040px) {
+      .record-layout { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+      .record-side { position: sticky; top: 16px; }
+      .record-ctx { flex-direction: column; align-items: stretch; }
+    }
+    .ctx-sheet { position: fixed; inset: 0; z-index: 400; }
+    .ctx-sheet-bg { position: absolute; inset: 0; background: rgba(13,22,24,0.45); }
+    .ctx-sheet-panel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 540px; margin: 0 auto; background: #FFF; border-radius: 20px 20px 0 0; padding: 12px 16px calc(20px + var(--safe-bottom)); max-height: 88vh; overflow-y: auto; animation: slideUp 0.22s ease-out; }
+    @media (min-width: 700px) { .ctx-sheet-panel { bottom: auto; top: 50%; transform: translateY(-50%); border-radius: 16px; padding-bottom: 20px; animation: none; } }
+    .ctx-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 14px; }
+    .ctx-title { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+    .ctx-day { font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 0 6px; }
+    .ctx-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 14px; margin-bottom: 8px; border: 1.5px solid var(--border); border-radius: 12px; background: #FFF; font-size: 16px; font-weight: 700; color: var(--black); cursor: pointer; text-align: left; font-family: inherit; }
+    .ctx-opt.on { border-color: var(--teal); box-shadow: inset 0 0 0 1.5px var(--teal); }
+    .ctx-opt .bar { width: 4px; height: 22px; border-radius: 2px; flex: none; }
+    .ctx-opt small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .ctx-opt:active { transform: scale(0.98); }
+    .ctx-who-now { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #FDFCF9; border: 1.5px solid var(--border); border-radius: 12px; margin-bottom: 8px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+    .ctx-who-now span { color: var(--muted); font-weight: 500; font-size: 13px; flex: none; }
+
+    /* 城市建議：只列已選國家、打字後才出現、最多 5 個 */
+    .city-sugg { position: absolute; right: 0; top: calc(100% - 6px); min-width: 170px; width: 100%; background: #FFF; border: 1.5px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 50; overflow: hidden; }
+    .city-sugg-head { font-size: 12px; color: var(--muted); padding: 7px 12px; background: #FDFCF9; }
+    .city-sugg button { display: block; width: 100%; text-align: left; border: none; border-top: 1px solid var(--border-light); background: #FFF; padding: 0 12px; min-height: 42px; font-size: 15px; color: var(--black); cursor: pointer; font-family: inherit; }
     .session-pill.active-930 { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
     .session-pill.active-1130 { background: var(--steel); color: var(--white); border-color: var(--steel); }
     .session-pill.active-200 { background: var(--teal); color: var(--white); border-color: var(--teal); }
@@ -212,6 +246,7 @@
     .session-tag-930 { background: var(--yellow); color: var(--black); }
     .session-tag-1130 { background: var(--steel); color: var(--white); }
     .session-tag-200 { background: var(--teal); color: var(--white); }
+    .session-tag-mon { background: var(--sand); color: var(--black); }
 
     .hidden { display: none; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
@@ -757,7 +792,88 @@ function toggleRole() {
       const modal = document.getElementById('personModal');
       if (modal) modal.style.display = 'none';
     }
-    function getSessionClass(s) { if (s === '9:30') return '930'; if (s === '11:30') return '1130'; if (s === '2:00') return '200'; return '930'; }
+    // ===== 場次設定（2026-11-29 週一 9:30 加開）=====
+    // 場次清單來自後端「場次設定」分頁（getSessionConfig）。
+    // label＝寫進 Sheet 的字（週日沿用 9:30／11:30／2:00 舊字），name＝畫面上的完整名稱（週日 9:30）。
+    // 先用上次存在手機上的清單畫面，後端回來再更新；兩者都沒有時用內建預設，絕不會沒有場次可選。
+    const SESSION_FALLBACK = [
+      { id: 'sun-0930', weekday: 0, dayName: '週日', time: '9:30',  name: '週日 9:30',  label: '9:30',      start: '', end: '', order: 1 },
+      { id: 'sun-1130', weekday: 0, dayName: '週日', time: '11:30', name: '週日 11:30', label: '11:30',     start: '', end: '', order: 2 },
+      { id: 'sun-1400', weekday: 0, dayName: '週日', time: '2:00',  name: '週日 2:00',  label: '2:00',      start: '', end: '', order: 3 },
+      { id: 'mon-0930', weekday: 1, dayName: '週一', time: '9:30',  name: '週一 9:30',  label: '週一 9:30', start: '2026-12-07', end: '', order: 4 }
+    ];
+    const SESSION_COLORS = ['var(--yellow)', 'var(--steel)', 'var(--teal)', 'var(--sand)', '#8A7A9C', '#6E8B74'];
+    const SESSION_DARK_TEXT = { 'var(--yellow)': 1, 'var(--sand)': 1 };
+    let SESSIONS = (function() {
+      try { const c = JSON.parse(localStorage.getItem('sessionCatalog') || 'null'); if (Array.isArray(c) && c.length) return c; } catch (e) {}
+      return SESSION_FALLBACK;
+    })();
+    function loadSessionConfig() {
+      google.script.run
+        .withSuccessHandler(function(r) {
+          if (!r || !r.success || !Array.isArray(r.sessions) || !r.sessions.length) return;
+          const changed = JSON.stringify(r.sessions) !== JSON.stringify(SESSIONS);
+          SESSIONS = r.sessions;
+          try { localStorage.setItem('sessionCatalog', JSON.stringify(SESSIONS)); } catch (e) {}
+          // 場次有變才重畫，而且只重畫不會打斷輸入的頁面
+          if (changed && (activeTab === 'gathering' || activeTab === 'dashboard')) renderTab();
+          if (changed && activeTab === 'record' && !document.activeElement.matches('input,textarea,select')) renderTab();
+        })
+        .withFailureHandler(function() {})
+        .getSessionConfig();
+    }
+    function sessInfo(label) {
+      for (let i = 0; i < SESSIONS.length; i++) if (SESSIONS[i].label === label) return SESSIONS[i];
+      return { label: label, name: label, time: label, dayName: '', weekday: -1, order: 99, start: '', end: '' };
+    }
+    function sessName(label) { return label ? sessInfo(label).name : ''; }
+    function sessTime(label) { return label ? sessInfo(label).time : ''; }
+    function sessColor(label) {
+      const i = SESSIONS.findIndex(function(s) { return s.label === label; });
+      return SESSION_COLORS[(i < 0 ? 0 : i) % SESSION_COLORS.length];
+    }
+    function sessTextColor(label) { return SESSION_DARK_TEXT[sessColor(label)] ? 'var(--black)' : 'var(--white)'; }
+    // 按鈕用的兩行字：小字星期＋時間
+    function sessPillLabel(label) { const s = sessInfo(label); return (s.dayName ? '<span class="sp-day">' + esc(s.dayName) + '</span>' : '') + esc(s.time); }
+    function localDateStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function sessActiveOn(s, dateStr) { return (!s.start || dateStr >= s.start) && (!s.end || dateStr <= s.end); }
+    // 某一天有的場次（依星期＋起訖日）
+    function sessionsOn(dateStr) {
+      const wd = new Date(dateStr + 'T00:00:00').getDay();
+      return SESSIONS.filter(function(s) { return s.weekday === wd && sessActiveOn(s, dateStr); });
+    }
+    // 目前有在跑的場次（已開始、還沒結束）：給沒有指定日期的選單用
+    function sessionsCurrent() {
+      const today = localDateStr();
+      const list = SESSIONS.filter(function(s) { return sessActiveOn(s, today); });
+      return list.length ? list : SESSIONS;
+    }
+    function sessMinutes(s) { const p = String(s.time).split(':'); let h = parseInt(p[0], 10) || 0; const m = parseInt(p[1], 10) || 0; if (h < 8) h += 12; return h * 60 + m; }
+    // 依現在時間猜「這次要記錄哪一場」：今天有聚會 → 最近一場已開始的（都還沒開始就選今天第一場）；今天沒有 → 空字串
+    function sessGuessNow() {
+      const now = new Date();
+      const list = sessionsOn(localDateStr(now));
+      if (!list.length) return '';
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      let pick = list[0];
+      list.forEach(function(s) { if (sessMinutes(s) <= nowMin + 15) pick = s; });
+      return pick.label;
+    }
+    // 依星期分組：[{ dayName, items: [...] }]
+    function sessGroupByDay(list) {
+      const groups = [];
+      list.forEach(function(s) {
+        let g = groups.filter(function(x) { return x.dayName === s.dayName; })[0];
+        if (!g) { g = { dayName: s.dayName, items: [] }; groups.push(g); }
+        g.items.push(s);
+      });
+      return groups;
+    }
+    const DAY_NAMES = ['日','一','二','三','四','五','六'];
+    function fmtDateDay(dateStr) { const p = String(dateStr).split('-'); if (p.length < 3) return dateStr; return parseInt(p[1]) + '/' + parseInt(p[2]) + '（' + DAY_NAMES[new Date(dateStr + 'T00:00:00').getDay()] + '）'; }
+    // 一週的代表日＝那週的週日（週一的延遲直播跟前一天算同一週）
+    function weekKeyOf(dateStr) { const d = new Date(dateStr + 'T00:00:00'); d.setDate(d.getDate() - d.getDay()); return localDateStr(d); }
+    function getSessionClass(s) { if (s === '9:30') return '930'; if (s === '11:30') return '1130'; if (s === '2:00') return '200'; return 'mon'; }
     function avatarHTML(photo, name, gender, size) {
       size = size || 38;
       if (photo) return '<img src="' + photo + '" class="avatar" style="width:' + size + 'px;height:' + size + 'px" alt="">';
@@ -765,7 +881,7 @@ function toggleRole() {
       const color = gender === '女' ? '#9B6B8A' : '#5A7080';
       return '<div class="avatar-placeholder" style="width:' + size + 'px;height:' + size + 'px;background:' + bg + ';font-size:' + (size * 0.42) + 'px;color:' + color + '">' + ((name||'?')[0]) + '</div>';
     }
-    function sessionTagHTML(s) { if (!s) return ''; return '<span class="session-tag session-tag-' + getSessionClass(s) + '">' + s + '</span>'; }
+    function sessionTagHTML(s) { if (!s) return ''; return '<span class="session-tag" style="background:' + sessColor(s) + ';color:' + sessTextColor(s) + '">' + esc(sessName(s)) + '</span>'; }
     const FLAGS = {"台灣":"🇹🇼","美國":"🇺🇸","日本":"🇯🇵","韓國":"🇰🇷","菲律賓":"🇵🇭","越南":"🇻🇳","香港":"🇭🇰","新加坡":"🇸🇬","印尼":"🇮🇩","印度":"🇮🇳","馬來西亞":"🇲🇾","泰國":"🇹🇭","中國":"🇨🇳","China":"🇨🇳","Taiwan":"🇹🇼"};
     function getFlag(c) { return FLAGS[c] || ''; } // 未知國家不顯示圖示（設計規則：不用 emoji 當圖示；國旗為資料保留）
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -788,16 +904,15 @@ function toggleRole() {
     let recordSubmitter = '';
 
     function renderRecordTab(el) {
-      let html = '<div class="anim-fade">';
+      // 填寫人：記住上次選的人（沒有就用排班選過的名字）；場次：依今天自動選，今天沒聚會就用上次的
+      if (!recordSubmitter) recordSubmitter = _lsGet_('recordSubmitter') || schedPersonName || '';
+      if (!recordSessionPicked) recordSession = sessGuessNow() || recordSession || _lsGet_('recordSession') || '';
+      if (recordSession && !SESSIONS.some(function(s) { return s.label === recordSession; })) recordSession = '';
+      let html = '<div class="anim-fade record-layout"><div class="record-side">';
       html += '<div class="section-title">認識的家人</div>';
       html += '<div class="section-sub">今天在一起聊一下認識了誰?</div>';
-      html += '<input class="input" list="dl-submitters" placeholder="填寫人 (你的名字) *" value="' + esc(recordSubmitter) + '" onchange="recordSubmitter=this.value" style="margin-bottom:12px">';
-      html += '<div class="session-pills" style="margin-bottom:16px">';
-      ['9:30', '11:30', '2:00'].forEach(s => {
-        const cls = recordSession === s ? ' active-' + getSessionClass(s) : '';
-        html += '<button class="session-pill' + cls + '" onclick="setRecordSession(\'' + s + '\')">' + s + '</button>';
-      });
-      html += '</div>';
+      html += renderRecordCtx_();
+      html += '</div><div class="record-main">';
 
       recordPersons.forEach((p, idx) => {
         html += '<div class="card anim-slide" style="animation-delay:' + (idx * 0.05) + 's;position:relative">';
@@ -820,20 +935,128 @@ function toggleRole() {
         html += '<div class="grid-3">';
         html += '<select class="input" style="color:' + (p.gender ? 'var(--black)' : 'var(--muted)') + '" onchange="updateRecordPerson(' + idx + ',\'gender\',this.value)">';
         html += '<option value="">性別</option><option value="男"' + (p.gender === '男' ? ' selected' : '') + '>男</option><option value="女"' + (p.gender === '女' ? ' selected' : '') + '>女</option></select>';
-        html += '<select class="input" style="color:' + (p.country ? 'var(--black)' : 'var(--muted)') + '" onchange="updateRecordPerson(' + idx + ',\'country\',this.value)"><option value="">國家</option>' + COUNTRIES.map(c => '<option value="' + c + '"' + (p.country === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>';
-        html += '<input class="input" list="dl-cities" placeholder="城市" value="' + esc(p.city) + '" onchange="updateRecordPerson(' + idx + ',\'city\',this.value)">';
+        html += '<select class="input" style="color:' + (p.country ? 'var(--black)' : 'var(--muted)') + '" onchange="updateRecordPerson(' + idx + ',\'country\',this.value);this.style.color=\'var(--black)\'"><option value="">國家</option>' + COUNTRIES.map(c => '<option value="' + c + '"' + (p.country === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>';
+        html += '<div style="position:relative"><input class="input" placeholder="城市" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(p.city) + '" oninput="updateRecordPerson(' + idx + ',\'city\',this.value);citySuggest(this,' + idx + ')" onblur="setTimeout(function(){cityClose(' + idx + ')},160)"><div id="citySug' + idx + '"></div></div>';
         html += '</div>';
-        html += '<textarea class="input" placeholder="近況備註..." onchange="updateRecordPerson(' + idx + ',\'note\',this.value)">' + esc(p.note) + '</textarea>';
+        html += '<textarea class="input" placeholder="近況備註..." autocomplete="off" onchange="updateRecordPerson(' + idx + ',\'note\',this.value)">' + esc(p.note) + '</textarea>';
         html += '</div>';
       });
 
       html += '<button class="btn-dashed" onclick="addRecordPerson()">+ 再加一位</button>';
       html += '<button class="btn-primary" onclick="submitRecords()">送出紀錄</button>';
-      html += '</div>';
-      el.innerHTML = html;
+      html += '</div></div>';
+      el.replaceChildren();
+      el.insertAdjacentHTML('beforeend', html);
     }
 
-    function setRecordSession(s) { recordSession = s; renderRecordTab(document.getElementById('mainContent')); }
+    // ---- 紀錄頁上方的一行摘要：「誰 記錄 哪一場 的家人」＋更改 ----
+    let recordSessionPicked = false; // 使用者自己選過場次後，就不再依時間自動換
+    let recordStaffNames = null;     // 服事夥伴名單（填寫人選單用，開抽屜時才載入）
+    function _lsGet_(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function _lsSet_(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function renderRecordCtx_() {
+      let h = '<div class="record-ctx" id="recordCtx">';
+      if (recordSubmitter && recordSession) {
+        h += '<div class="record-ctx-text"><span class="record-ctx-who">' + esc(recordSubmitter) + '</span><br>記錄 <b>' + esc(sessName(recordSession)) + '</b> 的家人</div>';
+        h += '<button class="record-ctx-btn" onclick="openRecordCtx()">' + lucide('edit', 15) + '更改</button>';
+      } else {
+        const need = !recordSubmitter && !recordSession ? '先選你是誰、記錄哪一場' : (!recordSubmitter ? '先選你是誰' : '選這次記錄哪一場');
+        h += '<div class="record-ctx-text">' + (recordSubmitter ? '<span class="record-ctx-who">' + esc(recordSubmitter) + '</span><br>' : '') + (recordSession ? '記錄 <b>' + esc(sessName(recordSession)) + '</b> 的家人<br>' : '') + '<b>' + need + '</b></div>';
+        h += '<button class="record-ctx-btn primary" onclick="openRecordCtx()">選擇</button>';
+      }
+      return h + '</div>';
+    }
+    function refreshRecordCtx_() {
+      const box = document.getElementById('recordCtx');
+      if (!box) return;
+      box.insertAdjacentHTML('afterend', renderRecordCtx_());
+      box.remove();
+    }
+    function openRecordCtx() {
+      let sh = document.getElementById('recordCtxSheet');
+      if (!sh) { document.body.insertAdjacentHTML('beforeend', '<div class="ctx-sheet" id="recordCtxSheet"></div>'); sh = document.getElementById('recordCtxSheet'); }
+      renderRecordCtxSheet_();
+      if (!recordStaffNames) {
+        google.script.run
+          .withSuccessHandler(function(r) { recordStaffNames = (r && r.staff) ? r.staff.map(function(x) { return x.name; }) : []; renderCtxWhoList(); })
+          .withFailureHandler(function() { recordStaffNames = []; })
+          .getStaffNames();
+      }
+    }
+    function closeRecordCtx() { const sh = document.getElementById('recordCtxSheet'); if (sh) sh.remove(); refreshRecordCtx_(); }
+    function renderRecordCtxSheet_() {
+      const sh = document.getElementById('recordCtxSheet');
+      if (!sh) return;
+      let h = '<div class="ctx-sheet-bg" onclick="closeRecordCtx()"></div><div class="ctx-sheet-panel" role="dialog" aria-label="選擇場次與填寫人"><div class="ctx-handle"></div>';
+      h += '<div class="ctx-title">這次記錄哪一場？</div>';
+      sessGroupByDay(sessionsCurrent()).forEach(function(g) {
+        h += '<div class="ctx-day">' + esc(g.dayName) + '</div>';
+        g.items.forEach(function(s) {
+          const on = recordSession === s.label;
+          h += '<button class="ctx-opt' + (on ? ' on' : '') + '" onclick="pickRecordSession(\'' + esc(s.label) + '\')"><span class="bar" style="background:' + sessColor(s.label) + '"></span>' + esc(s.name) + (on ? '<small>目前選的</small>' : '') + '</button>';
+        });
+      });
+      h += '<div class="ctx-title" style="margin-top:18px">填寫人</div>';
+      if (recordSubmitter) h += '<div class="ctx-who-now"><span>目前</span>' + esc(recordSubmitter) + '</div>';
+      h += '<input class="input" id="ctxWhoInput" placeholder="' + (recordSubmitter ? '換人：打名字找' : '打你的名字找') + '" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderCtxWhoList()" oncompositionend="renderCtxWhoList()" style="margin-bottom:6px">';
+      h += '<div id="ctxWhoList"></div>';
+      h += '<button class="btn-primary ctx-done" style="margin-top:14px" onclick="closeRecordCtx()">完成</button>';
+      h += '</div>';
+      sh.replaceChildren();
+      sh.insertAdjacentHTML('beforeend', h);
+    }
+    // 名字清單：打字後才出現，只列服事夥伴名單裡相符的，最多 6 個；名單上沒有才給「用這個名字」
+    function renderCtxWhoList() {
+      const box = document.getElementById('ctxWhoList');
+      const inp = document.getElementById('ctxWhoInput');
+      if (!box || !inp) return;
+      const q = inp.value.trim();
+      box.replaceChildren();
+      if (!q) return;
+      const ql = q.toLowerCase();
+      const names = (recordStaffNames || []).filter(function(n) { return n.toLowerCase().indexOf(ql) >= 0; }).slice(0, 6);
+      let h = '';
+      names.forEach(function(n) { h += '<button class="ctx-opt" onclick="pickRecordWho(' + esc(JSON.stringify(n)) + ')">' + esc(n) + '</button>'; });
+      if (recordStaffNames === null) h += '<div style="font-size:13px;color:var(--muted);padding:4px 2px 8px">名單載入中…</div>';
+      if (!names.some(function(n) { return n.toLowerCase() === ql; })) {
+        h += '<button class="ctx-opt" style="border-style:dashed;font-weight:500" onclick="pickRecordWho(' + esc(JSON.stringify(q)) + ')">用「' + esc(q) + '」<small>名單上沒有</small></button>';
+      }
+      box.insertAdjacentHTML('beforeend', h);
+    }
+    function pickRecordSession(label) {
+      recordSession = label; recordSessionPicked = true; _lsSet_('recordSession', label);
+      if (recordSubmitter) closeRecordCtx(); else { renderRecordCtxSheet_(); const i = document.getElementById('ctxWhoInput'); if (i) i.focus(); }
+    }
+    function pickRecordWho(name) {
+      recordSubmitter = String(name || '').trim(); _lsSet_('recordSubmitter', recordSubmitter);
+      if (recordSession) closeRecordCtx(); else renderRecordCtxSheet_();
+    }
+
+    // ---- 城市建議 ----
+    function citySuggest(input, idx) {
+      const box = document.getElementById('citySug' + idx);
+      if (!box) return;
+      const p = recordPersons[idx] || {};
+      const q = input.value.trim().toLowerCase();
+      const byCountry = (historicalValues && historicalValues.citiesByCountry) || {};
+      const list = (p.country && byCountry[p.country]) ? byCountry[p.country] : [];
+      box.replaceChildren();
+      if (!q || !list.length) return;
+      const hits = list.filter(function(c) { const cl = c.toLowerCase(); return cl.indexOf(q) >= 0 && cl !== q; }).slice(0, 5);
+      if (!hits.length) return;
+      let h = '<div class="city-sugg"><div class="city-sugg-head">' + esc(p.country) + ' 常見城市</div>';
+      hits.forEach(function(c) { h += '<button type="button" onmousedown="event.preventDefault();cityPick(' + idx + ',' + esc(JSON.stringify(c)) + ')">' + esc(c) + '</button>'; });
+      box.insertAdjacentHTML('beforeend', h + '</div>');
+    }
+    function cityPick(idx, c) {
+      if (!recordPersons[idx]) return;
+      recordPersons[idx].city = c;
+      const box = document.getElementById('citySug' + idx);
+      if (box) { const inp = box.parentNode.querySelector('input'); if (inp) inp.value = c; box.replaceChildren(); }
+    }
+    function cityClose(idx) { const box = document.getElementById('citySug' + idx); if (box) box.replaceChildren(); }
+
+    function setRecordSession(s) { recordSession = s; recordSessionPicked = true; renderRecordTab(document.getElementById('mainContent')); }
     function updateRecordPerson(idx, field, val) { recordPersons[idx][field] = val; }
     function addRecordPerson() { recordPersons.push({ name: '', ytId: '', gender: '', country: '', city: '', note: '', photo: '' }); renderRecordTab(document.getElementById('mainContent')); }
     function removeRecordPerson(idx) { if (recordPersons.length > 1) { recordPersons.splice(idx, 1); renderRecordTab(document.getElementById('mainContent')); } }
@@ -853,8 +1076,7 @@ function toggleRole() {
     function submitRecords() {
       const valid = recordPersons.filter(p => p.name.trim() || p.ytId.trim());
       if (valid.length === 0) { showToast('請至少填寫姓名或 YT 帳號'); return; }
-      if (!recordSession) { showToast('請選擇場次'); return; }
-      if (!recordSubmitter.trim()) { showToast('請填寫你的名字'); return; }
+      if (!recordSubmitter.trim() || !recordSession) { showToast(!recordSubmitter.trim() ? '先選你是誰，再送出' : '先選這次記錄哪一場，再送出'); openRecordCtx(); return; }
       showLoading();
       const records = valid.map(p => ({
         name: p.name.trim(), ytId: p.ytId.trim(), gender: p.gender,
@@ -1234,7 +1456,7 @@ function toggleRole() {
       html += '<div class="section-title">聚會人數紀錄</div>';
       html += '<div class="section-sub">記錄每場一起聊一下的出席人數</div>';
       html += '<div class="card">';
-      html += '<input type="date" class="input" id="gatherDate" value="' + new Date().toISOString().slice(0, 10) + '" style="margin-bottom:8px" onchange="gatherAutoFillStaff()">';
+      html += '<input type="date" class="input" id="gatherDate" value="' + localDateStr() + '" style="margin-bottom:8px" onchange="renderGatherSessionPills();gatherAutoFillStaff()">';
       html += '<div class="session-pills" id="gatherSessionPills"></div>';
       html += '<div class="grid-2"><input type="number" class="input" id="gatherCount" placeholder="出席人數 *"><input type="number" class="input" id="gatherStaffCount" placeholder="服事夥伴人數" oninput="gatherStaffTouched=true"></div>';
       html += '<div style="font-size:11px;color:var(--muted);margin:-4px 0 8px;padding-left:2px">服事夥伴人數會依排班自動帶入，可手動修改</div>';
@@ -1271,13 +1493,21 @@ function toggleRole() {
       if (gatherings.length === 0) loadGatherings();
     }
 
+    // 場次按鈕跟著日期走：選週日只出現週日三場、選週一只出現週一那場；那天沒聚會就列出全部
     function renderGatherSessionPills() {
       const el = document.getElementById('gatherSessionPills');
       if (!el) return;
-      el.innerHTML = ['9:30', '11:30', '2:00'].map(s => {
-        const cls = gatherSession === s ? ' active-' + getSessionClass(s) : '';
-        return '<button class="session-pill' + cls + '" onclick="setGatherSession(\'' + s + '\')">' + s + '</button>';
-      }).join('');
+      const dateEl = document.getElementById('gatherDate');
+      let list = (dateEl && dateEl.value) ? sessionsOn(dateEl.value) : [];
+      if (!list.length) list = sessionsCurrent();
+      if (gatherSession && !list.some(function(x) { return x.label === gatherSession; })) gatherSession = '';
+      if (!gatherSession && list.length === 1) { gatherSession = list[0].label; setTimeout(gatherAutoFillStaff, 0); }
+      el.replaceChildren();
+      el.insertAdjacentHTML('beforeend', list.map(function(x) {
+        const on = gatherSession === x.label;
+        const st = on ? 'background:' + sessColor(x.label) + ';color:' + sessTextColor(x.label) + ';border-color:' + sessColor(x.label) + ';' : '';
+        return '<button class="session-pill" style="' + st + '" onclick="setGatherSession(\'' + esc(x.label) + '\')">' + sessPillLabel(x.label) + '</button>';
+      }).join(''));
     }
     function setGatherSession(s) { gatherSession = s; renderGatherSessionPills(); gatherAutoFillStaff(); }
 
@@ -1332,8 +1562,8 @@ function toggleRole() {
       return '<div style="margin-bottom:14px"><div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px">' + label + '</div>' + control + '</div>';
     }
     function _buildGatherEditorHtml_(g) {
-      const sessions = ['9:30', '11:30', '2:00'];
-      let opts = sessions.map(function(s) { return '<option value="' + s + '"' + (g.session === s ? ' selected' : '') + '>' + s + '</option>'; }).join('');
+      const sessions = SESSIONS.map(function(x) { return x.label; });
+      let opts = sessions.map(function(s) { return '<option value="' + esc(s) + '"' + (g.session === s ? ' selected' : '') + '>' + esc(sessName(s)) + '</option>'; }).join('');
       if (sessions.indexOf(g.session) < 0 && g.session) opts = '<option value="' + esc(g.session) + '" selected>' + esc(g.session) + '</option>' + opts;
       const staffVal = (g.staffCount || g.staffCount === 0) ? g.staffCount : '';
       let h = '<div style="background:#FDFCF9;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:540px;box-sizing:border-box;max-height:90vh;overflow-y:auto">';
@@ -1398,7 +1628,7 @@ function toggleRole() {
     function gatherDelete(rowIndex) {
       const g = _findGather_(rowIndex);
       if (!g) { showToast('紀錄不存在，請重新整理'); return; }
-      if (!confirm('確定刪除這筆聚會紀錄？\n' + g.date + '　' + g.session + '　出席 ' + g.count + ' 人\n刪除後無法復原。')) return;
+      if (!confirm('確定刪除這筆聚會紀錄？\n' + g.date + '　' + sessName(g.session) + '　出席 ' + g.count + ' 人\n刪除後無法復原。')) return;
       showLoading();
       google.script.run
         .withSuccessHandler(function(r) {
@@ -1475,7 +1705,9 @@ function toggleRole() {
           const c = p.country || '其他'; countryCounts[c] = (countryCounts[c] || 0) + 1;
         });
         const sortedCountries = Object.entries(countryCounts).sort((a, b) => b[1] - a[1]);
-        const sessions = ['9:30', '11:30', '2:00'];
+        // 已開始的場次（週一 12/7 前不出現）＋資料裡出現過的
+        const todayStr = localDateStr();
+        const sessions = SESSIONS.filter(function(x) { return !x.start || x.start <= todayStr || rangeGatherings.some(function(g) { return g.session === x.label; }); }).map(function(x) { return x.label; });
 
         let html = '<div class="anim-fade">';
         html += '<div class="section-title">家人總覽</div>';
@@ -1483,16 +1715,15 @@ function toggleRole() {
 
         // 場次 filter pills
         html += '<div style="display:flex;gap:6px;margin-bottom:18px">';
-        [{key:'all',label:'全部'},{key:'9:30',label:'9:30'},{key:'11:30',label:'11:30'},{key:'2:00',label:'2:00'}].forEach(f => {
+        [{key:'all',label:'全部'}].concat(sessions.map(function(x) { return { key: x, label: sessPillLabel(x) }; })).forEach(f => {
           const active = sf === f.key;
           let bg = 'var(--white)', color = 'var(--muted)', border = '1.5px solid var(--border)';
           if (active) {
-            border = 'none';
-            if (f.key === 'all' || f.key === '9:30') { bg = 'var(--yellow)'; color = 'var(--black)'; }
-            else if (f.key === '11:30') { bg = 'var(--steel)'; color = 'var(--white)'; }
-            else { bg = 'var(--teal)'; color = 'var(--white)'; }
+            border = '1.5px solid transparent';
+            if (f.key === 'all') { bg = 'var(--yellow)'; color = 'var(--black)'; }
+            else { bg = sessColor(f.key); color = sessTextColor(f.key); }
           }
-          html += '<button onclick="setDashFilter(\'' + f.key + '\')" style="flex:1;padding:9px 0;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:' + bg + ';color:' + color + ';border:' + border + '">' + f.label + '</button>';
+          html += '<button onclick="setDashFilter(\'' + esc(f.key) + '\')" style="flex:1;min-width:0;padding:7px 0;min-height:44px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.25;background:' + bg + ';color:' + color + ';border:' + border + '">' + f.label + '</button>';
         });
         html += '</div>';
 
@@ -1528,24 +1759,25 @@ function toggleRole() {
         if (fg.length === 0) {
           html += '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">這段期間沒有聚會紀錄</div>';
         } else if (sf === 'all') {
-          html += '<div style="display:flex;gap:12px;margin-bottom:12px">';
-          sessions.forEach(s => { html += '<div style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)"><div style="width:10px;height:10px;border-radius:2px;background:' + (s==='9:30'?'var(--yellow)':s==='11:30'?'var(--steel)':'var(--teal)') + '"></div>' + s + '</div>'; });
+          html += '<div style="display:flex;gap:6px 12px;margin-bottom:22px;flex-wrap:wrap">';
+          sessions.forEach(s => { html += '<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)"><div style="width:10px;height:10px;border-radius:2px;background:' + sessColor(s) + '"></div>' + esc(sessName(s)) + '</div>'; });
           html += '</div>';
           let stacked;
           if (useMonthly) {
             const monthMap = {};
             fg.forEach(g => {
               const month = g.date.slice(0, 7);
-              if (!monthMap[month]) monthMap[month] = { date: month, total: 0, '9:30': 0, '11:30': 0, '2:00': 0 };
+              if (!monthMap[month]) { monthMap[month] = { date: month, total: 0 }; sessions.forEach(function(x) { monthMap[month][x] = 0; }); }
               monthMap[month].total += g.count;
               if (sessions.includes(g.session)) monthMap[month][g.session] += g.count;
             });
             stacked = Object.keys(monthMap).sort().map(m => monthMap[m]);
           } else {
-            const allDates = [...new Set(fg.map(g => g.date))].sort();
-            stacked = allDates.map(date => {
-              const obj = { date, total: 0 };
-              sessions.forEach(s => { const g = fg.find(g2 => g2.date === date && g2.session === s); obj[s] = g ? g.count : 0; obj.total += obj[s]; });
+            // 一週一根：週一的延遲直播併進同一週（以那週的週日為代表日）
+            const allWeeks = [...new Set(fg.map(g => weekKeyOf(g.date)))].sort();
+            stacked = allWeeks.map(wk => {
+              const obj = { date: wk, total: 0 };
+              sessions.forEach(s => { obj[s] = fg.filter(g2 => weekKeyOf(g2.date) === wk && g2.session === s).reduce((a, g2) => a + (g2.count || 0), 0); obj.total += obj[s]; });
               return obj;
             });
           }
@@ -1555,8 +1787,8 @@ function toggleRole() {
             html += '<div class="bar-col"><span class="bar-value">' + x.total + '</span><div style="width:100%;max-width:52px;display:flex;flex-direction:column">';
             [...sessions].reverse().forEach(s => {
               const h = (x[s] / maxS) * 96;
-              const bg = s === '9:30' ? 'var(--yellow)' : s === '11:30' ? 'var(--steel)' : 'var(--teal)';
-              const br = s === '2:00' ? '4px 4px 0 0' : '0';
+              const bg = sessColor(s);
+              const br = s === sessions[sessions.length - 1] ? '4px 4px 0 0' : '0';
               html += '<div style="width:100%;height:' + h + 'px;background:' + bg + ';border-radius:' + br + '"></div>';
             });
             html += '</div><span class="bar-label">' + x.date.slice(useMonthly ? 0 : 5) + '</span></div>';
@@ -1576,7 +1808,7 @@ function toggleRole() {
             trend = allDates.map(date => { const g = fg.find(g2 => g2.date === date); return { date, count: g ? g.count : 0 }; });
           }
           const maxT = Math.max(...trend.map(x => x.count), 1);
-          const bg = sf === '9:30' ? 'var(--yellow)' : sf === '11:30' ? 'var(--steel)' : 'var(--teal)';
+          const bg = sessColor(sf);
           html += '<div class="bar-container" style="height:100px">';
           trend.forEach(x => {
             html += '<div class="bar-col"><span class="bar-value">' + x.count + '</span><div style="width:100%;max-width:52px;border-radius:6px 6px 0 0;background:' + bg + ';height:' + ((x.count / maxT) * 80) + 'px"></div><span class="bar-label">' + x.date.slice(useMonthly ? 0 : 5) + '</span></div>';
@@ -1789,12 +2021,19 @@ function toggleRole() {
     function showACDrop(input, items, idx) {
       const drop = document.getElementById('acDrop');
       if (!items || items.length === 0) { drop.style.display = 'none'; return; }
+      if (document.activeElement !== input) { drop.style.display = 'none'; return; } // 已經離開欄位就不要再跳出來
+      items = items.slice(0, 5);
       const rect = input.getBoundingClientRect();
-      drop.style.left = rect.left + 'px';
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      const w = Math.min(Math.max(rect.width, 260), vw - 16);
+      drop.style.width = w + 'px';
+      drop.style.left = Math.max(8, Math.min(rect.left, vw - w - 8)) + 'px';
       drop.style.top = (rect.bottom + 4) + 'px';
-      drop.style.width = Math.max(rect.width, 260) + 'px';
       drop.style.display = 'block';
-      drop.innerHTML = items.map(function(p, i) {
+      drop._scrollY = window.scrollY;
+      const head = '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 12px;font-size:12px;color:rgba(255,255,255,0.55);border-bottom:1px solid rgba(255,255,255,0.08)"><span>系統裡相近的名字</span><button onmousedown="event.preventDefault();closeAC()" style="background:none;border:none;color:rgba(255,255,255,0.8);font-size:13px;font-weight:700;cursor:pointer;padding:6px 10px;min-height:32px;font-family:inherit">關閉</button></div>';
+      drop.replaceChildren();
+      drop.insertAdjacentHTML('beforeend', head + items.map(function(p, i) {
         const avatar = p.photo
           ? '<img src="' + esc(p.photo) + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,255,255,0.15)">'
           : '<div style="width:36px;height:36px;border-radius:50%;background:' + (p.gender==='女'?'#4A2A40':'#2A3A45') + ';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:' + (p.gender==='女'?'#D9A0C0':'#8AAFC0') + ';flex-shrink:0">' + esc((p.name||'?')[0]) + '</div>';
@@ -1805,7 +2044,7 @@ function toggleRole() {
           '<div style="min-width:0"><div style="color:#FFF;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + '</div>' +
           '<div style="color:rgba(255,255,255,0.45);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(meta || p.ytId || '') + '</div></div>' +
           '</div>';
-      }).join('');
+      }).join(''));
       // store items for selection
       drop._items = items;
       drop._personIdx = idx;
@@ -1833,6 +2072,11 @@ function toggleRole() {
     }
 
     function closeACDelayed() { setTimeout(closeAC, 180); }
+    // 捲動超過一段距離就收起建議清單（清單是固定位置，不收會蓋住別的欄位）
+    window.addEventListener('scroll', function() {
+      const drop = document.getElementById('acDrop');
+      if (drop && drop.style.display === 'block' && Math.abs(window.scrollY - (drop._scrollY || 0)) > 60) closeAC();
+    }, { passive: true });
 
     // ===== 送出後合併建議 Bottom Sheet =====
     let _mergeSuggestions = [];
@@ -2578,10 +2822,10 @@ function toggleRole() {
         h += '<div style="display:flex;flex-wrap:wrap;gap:8px">' + list.sort(byName).map(chip).join('') + '</div>';
       } else {
         // 無過濾：依主要場次分組，直接點選
-        ['9:30', '11:30', '2:00', '跨場', ''].forEach(function(g) {
+        SESSIONS.map(function(x) { return x.label; }).concat(['跨場', '']).forEach(function(g) {
           const sub = list.filter(function(p){ return (p.homeSession || '') === g; }).sort(byName);
           if (!sub.length) return;
-          h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 6px;letter-spacing:.3px">' + (g || '未分場') + '<span style="font-weight:400"> · ' + sub.length + ' 位</span></div>';
+          h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 6px;letter-spacing:.3px">' + (g ? esc(sessName(g)) : '未分場') + '<span style="font-weight:400"> · ' + sub.length + ' 位</span></div>';
           h += '<div style="display:flex;flex-wrap:wrap;gap:8px">' + sub.map(chip).join('') + '</div>';
         });
       }
@@ -2653,16 +2897,48 @@ function toggleRole() {
       return act.periodId === curId;
     }
 
-    // 場次焦點 chip 列（全部 / 各場次）。預設「全部」＝不過濾。
+    // 場次焦點 chip 列。預設「全部」＝不過濾。
+    // 2026-11-29（方向 B）：設了固定場次的夥伴只看到「全部／我的場次」兩顆；
+    // 管理者、或還沒設固定場次的人，才看到逐場的按鈕（依星期分組）。
+    function schedPeriodSessions_(period) {
+      return (period && period.sessions && period.sessions.length) ? period.sessions : sessionsCurrent().map(function(x) { return x.label; });
+    }
+    function schedMyFocusSessions_(period) {
+      const all = schedPeriodSessions_(period);
+      return (schedMyFixedSessions || []).filter(function(l) { return all.indexOf(l) >= 0; });
+    }
+    function schedFocusHas_(sess) {
+      if (schedSessionFocus === '全部') return true;
+      if (schedSessionFocus === '我的場次') { const m = schedMyFixedSessions || []; return !m.length || m.indexOf(sess) >= 0; }
+      return sess === schedSessionFocus;
+    }
+    function schedFocusHome_(home) {
+      if (schedSessionFocus === '全部') return true;
+      if (home === '跨場') return true;
+      if (schedSessionFocus === '我的場次') { const m = schedMyFixedSessions || []; return !m.length || m.indexOf(home) >= 0; }
+      return home === schedSessionFocus;
+    }
     function renderSchedSessionFocus_(period) {
-      const sessions = (period && period.sessions) ? period.sessions : ['9:30','11:30','2:00'];
-      const opts = ['全部'].concat(sessions);
+      const all = schedPeriodSessions_(period);
+      const mine = schedMyFocusSessions_(period);
+      const showMine = mine.length > 0 && mine.length < all.length;
+      const showEach = isAdmin || !showMine;
+      const keys = ['全部'].concat(showMine ? ['我的場次'] : []).concat(showEach ? all : []);
+      if (keys.indexOf(schedSessionFocus) < 0) { schedSessionFocus = '全部'; try { localStorage.setItem('schedSessionFocus', '全部'); } catch (e) {} }
+      const chip = function(key, text) {
+        const on = schedSessionFocus === key;
+        return '<button onclick="schedSetSessionFocus(\'' + esc(key) + '\')" style="padding:6px 13px;min-height:36px;border-radius:18px;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid;' + (on ? 'background:var(--black);color:var(--yellow);border-color:var(--black);' : 'background:#FFF;color:var(--muted);border-color:var(--border);') + '">' + text + '</button>';
+      };
       let h = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:wrap">';
       h += '<span style="font-size:12px;color:var(--muted);font-weight:700;margin-right:2px">場次</span>';
-      opts.forEach(function(f) {
-        const on = schedSessionFocus === f;
-        h += '<button onclick="schedSetSessionFocus(\'' + f + '\')" style="padding:6px 13px;border-radius:16px;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid;' + (on ? 'background:var(--black);color:var(--yellow);border-color:var(--black);' : 'background:#FFF;color:var(--muted);border-color:var(--border);') + '">' + esc(f) + '</button>';
-      });
+      h += chip('全部', '全部');
+      if (showMine) h += chip('我的場次', '我的場次');
+      if (showEach) {
+        sessGroupByDay(all.map(sessInfo)).forEach(function(g) {
+          h += '<span style="font-size:12px;color:var(--muted);font-weight:700;margin:0 0 0 6px">' + esc(g.dayName || '') + '</span>';
+          g.items.forEach(function(x) { h += chip(x.label, esc(x.time)); });
+        });
+      }
       h += '</div>';
       return h;
     }
@@ -2732,12 +3008,23 @@ function toggleRole() {
 
     function renderSchedFillView(period) {
       const slots = schedViewData.slots;
-      if (!slots || !slots.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px">此期間沒有週日場次</div>';
-      const allSessions = period.sessions || ['9:30','11:30','2:00'];
+      if (!slots || !slots.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px">此期間沒有主日場次</div>';
+      const allSessions = schedPeriodSessions_(period);
       const openRoles   = period.openableRoles || ['IT','Rally','主持'];
-      let showSessions = (schedMyFixedSessions && schedMyFixedSessions.length) ? schedMyFixedSessions : allSessions;
-      if (schedSessionFocus !== '全部') showSessions = allSessions.filter(function(s){ return s === schedSessionFocus; });
+      const myFixed = schedMyFocusSessions_(period);
+      let showSessions = myFixed.length ? myFixed : allSessions;
+      if (schedSessionFocus !== '全部') showSessions = allSessions.filter(schedFocusHas_);
       let h = '';
+
+      // ── 新加開的場次：設了固定場次的人看不到，主動告訴他（例：12/7 起的週一 9:30）──
+      if (myFixed.length) {
+        SESSIONS.filter(function(x) { return allSessions.indexOf(x.label) >= 0 && x.start && x.start > period.startDate && myFixed.indexOf(x.label) < 0; }).forEach(function(x) {
+          h += '<div style="background:var(--yellow-light);border:1.5px solid var(--yellow-dark);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;gap:12px">'
+            + '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;color:var(--black);margin-bottom:2px">' + esc(schedFmtDate(x.start)) + ' 起加開 ' + esc(x.name) + '</div>'
+            + '<div style="font-size:12px;color:#6B5610;line-height:1.6">排班方式跟週日一樣。想服事這場，就加進你的固定場次。</div></div>'
+            + '<button onclick="schedToggleFixedSession(\'' + esc(x.label) + '\')" style="flex:none;min-height:40px;padding:0 12px;border-radius:10px;border:none;background:var(--black);color:var(--yellow);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">加進我的場次</button></div>';
+        });
+      }
 
       // ── 已發布橫幅（點 4：發布後改動走申請調整）──
       // 多期並行時，若正在看的不是最新那期，改藍色橫幅明示「你在看舊期」，避免誤以為現在要填這期
@@ -2768,7 +3055,7 @@ function toggleRole() {
         h += '<div style="display:flex;flex-direction:column;gap:6px">';
         myServe.forEach(function(m) {
           const isHost = m.role === 'Host';
-          h += '<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600;color:var(--black);min-width:78px">' + schedFmtDate(m.date) + '（日）</span><span style="color:var(--muted);min-width:42px">' + m.session + '</span><a href="playbook.html#' + playbookIdForRole_(m.role) + '" title="看這個角色的手冊" style="text-decoration:none;' + (isHost ? 'background:#FFF;border:1px solid var(--border);color:var(--muted)' : 'background:var(--teal);color:#FFF') + ';border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">' + (m.assigned ? '✓ ' : '') + esc(m.role) + '</a></div>';
+          h += '<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600;color:var(--black);min-width:78px">' + fmtDateDay(m.date) + '</span><span style="color:var(--muted);min-width:42px">' + esc(sessTime(m.session)) + '</span><a href="playbook.html#' + playbookIdForRole_(m.role) + '" title="看這個角色的手冊" style="text-decoration:none;' + (isHost ? 'background:#FFF;border:1px solid var(--border);color:var(--muted)' : 'background:var(--teal);color:#FFF') + ';border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">' + (m.assigned ? '✓ ' : '') + esc(m.role) + '</a></div>';
         });
         h += '</div>';
       }
@@ -2787,7 +3074,7 @@ function toggleRole() {
       h += '<div style="display:flex;gap:8px">';
       allSessions.forEach(function(s) {
         const on = schedMyFixedSessions && schedMyFixedSessions.indexOf(s) >= 0;
-        h += '<button onclick="schedToggleFixedSession(\'' + s + '\')" style="flex:1;padding:11px 0;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid;' + (on ? 'background:var(--teal);color:#FFF;border-color:var(--teal);' : 'background:#FDFCF9;color:var(--muted);border-color:var(--border);') + '">' + s + '</button>';
+        h += '<button onclick="schedToggleFixedSession(\'' + esc(s) + '\')" style="flex:1;min-width:0;padding:7px 0;min-height:48px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.25;border:1.5px solid;' + (on ? 'background:var(--teal);color:#FFF;border-color:var(--teal);' : 'background:#FDFCF9;color:var(--muted);border-color:var(--border);') + '">' + sessPillLabel(s) + '</button>';
       });
       h += '</div></div>';
 
@@ -2803,8 +3090,11 @@ function toggleRole() {
         const filled = weekSlots.every(function(s) { const e = schedLocalEntries[s.date+'|'+s.session]; return e && e.status; });
         const hasAvail = weekSlots.some(function(s) { const e = schedLocalEntries[s.date+'|'+s.session]; return e && (e.status === 'available' || e.status === 'assigned'); });
         h += '<div class="card" style="margin-bottom:8px;padding:14px">';
-        h += '<div style="display:flex;align-items:center;margin-bottom:10px"><div style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:' + (filled ? '#4CAF7D' : 'var(--border)') + ';margin-right:8px"></div><div style="font-size:15px;font-weight:700">第 ' + (wi+1) + ' 週<span style="font-weight:400;color:var(--muted);font-size:13px"> · ' + schedFmtDate(week.date) + '（日）</span></div></div>';
+        const weekDates = [...new Set(weekSlots.map(function(s) { return s.date; }))];
+        const multiDay = weekDates.length > 1;
+        h += '<div style="display:flex;align-items:center;margin-bottom:10px"><div style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:' + (filled ? '#4CAF7D' : 'var(--border)') + ';margin-right:8px"></div><div style="font-size:15px;font-weight:700">第 ' + (wi+1) + ' 週<span style="font-weight:400;color:var(--muted);font-size:13px"> · ' + weekDates.map(fmtDateDay).join('、') + '</span></div></div>';
         const multiSlot = weekSlots.length > 1;
+        const slotTag = function(slot) { const x = sessInfo(slot.session); return multiDay && x.dayName ? x.dayName.replace('週', '') + ' ' + x.time : x.time; };
         h += '<div style="display:flex;gap:8px;margin-bottom:' + (hasAvail ? '10px' : '0') + '">';
         weekSlots.forEach(function(slot) {
           const e = schedLocalEntries[slot.date+'|'+slot.session];
@@ -2827,7 +3117,7 @@ function toggleRole() {
             stateText = '未填';
             chipStyle = 'background:#FDFCF9;color:#BDBDBD;border-color:#E0E0E0;font-weight:400;';
           }
-          const sessionLabel = multiSlot ? '<div style="font-size:10px;opacity:0.55;margin-bottom:1px">' + slot.session + '</div>' : '';
+          const sessionLabel = multiSlot ? '<div style="font-size:11px;opacity:0.6;margin-bottom:1px">' + esc(slotTag(slot)) + '</div>' : '';
           h += '<button onclick="schedChipClick(\'' + slot.date + '\',\'' + slot.session + '\')" style="flex:1;padding:10px 0;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid;min-height:46px;line-height:1.3;' + chipStyle + '">' + sessionLabel + '<div>' + stateText + '</div></button>';
         });
         h += '</div>';
@@ -2842,7 +3132,7 @@ function toggleRole() {
             const cellKey = slot.date + '|' + slot.session;
             const cellTaken = takenRoles[cellKey] || {};
             const slotRoles = (e.roles && e.roles.length) ? e.roles : [];
-            h += multiSlot ? '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + slot.session + '</div>' : '';
+            h += multiSlot ? '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + esc(multiDay ? sessName(slot.session) : sessTime(slot.session)) + '</div>' : '';
             h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:' + (multiSlot ? '10px' : '0') + '">';
             openRoles.forEach(function(role) {
               const mySelected = slotRoles.indexOf(role) >= 0;
@@ -2887,7 +3177,7 @@ function toggleRole() {
       if (!assigned.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px"><div style="margin-bottom:8px">' + lucide('calendar', 28) + '</div><div>尚未指派服事</div><div style="font-size:12px;margin-top:4px">管理者指派後會顯示在這裡</div></div>';
       return assigned.map(function(a) {
         const rt = a.adminRole || (a.roles.length ? a.roles.join(' · ') : '服事');
-        return '<div class="card" style="display:flex;align-items:center;gap:12px;padding:14px"><div style="width:44px;height:44px;border-radius:10px;background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0">' + a.session + '</div><div><div style="font-size:14px;font-weight:700;color:var(--teal)">' + schedFmtDate(a.date) + '（日）</div><div style="font-size:13px;color:var(--muted);margin-top:2px">' + esc(rt) + '</div></div></div>';
+        return '<div class="card" style="display:flex;align-items:center;gap:12px;padding:14px"><div style="width:44px;height:44px;border-radius:10px;background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0">' + esc(sessTime(a.session)) + '</div><div><div style="font-size:14px;font-weight:700;color:var(--teal)">' + fmtDateDay(a.date) + '</div><div style="font-size:13px;color:var(--muted);margin-top:2px">' + esc(rt) + '</div></div></div>';
       }).join('');
     }
 
@@ -2909,24 +3199,24 @@ function toggleRole() {
         const inactive = schedStaffList.filter(function(s) { return s.status === 'inactive'; }).sort(sortByName);
 
         // ── 場次篩選 tab（點 6）──
-        const filterOpts = ['全部','9:30','11:30','2:00','跨場','未分場'];
+        const filterOpts = ['全部'].concat(SESSIONS.map(function(x) { return x.label; }), ['跨場','未分場']);
         const sessOf = function(s) { return s.homeSession ? s.homeSession : '未分場'; };
         h += '<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">';
         filterOpts.forEach(function(f) {
           const n = f === '全部' ? allActive.length : allActive.filter(function(s){ return sessOf(s) === f; }).length;
           const on = schedStaffSessionFilter === f;
-          h += '<button onclick="schedSetStaffFilter(\'' + f + '\')" style="flex:0 0 auto;padding:6px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid;' + (on ? 'background:var(--black);color:var(--yellow);border-color:var(--black);' : 'background:#FFF;color:var(--muted);border-color:var(--border);') + '">' + f + ' ' + n + '</button>';
+          h += '<button onclick="schedSetStaffFilter(\'' + esc(f) + '\')" style="flex:0 0 auto;padding:6px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid;' + (on ? 'background:var(--black);color:var(--yellow);border-color:var(--black);' : 'background:#FFF;color:var(--muted);border-color:var(--border);') + '">' + esc(sessName(f)) + ' ' + n + '</button>';
         });
         h += '</div>';
 
         const active = schedStaffSessionFilter === '全部' ? allActive : allActive.filter(function(s){ return sessOf(s) === schedStaffSessionFilter; });
-        h += '<div style="font-size:13px;color:var(--muted);margin-bottom:8px">' + (schedStaffSessionFilter === '全部' ? '共 ' + active.length + ' 位在職服事夥伴' : schedStaffSessionFilter + '：' + active.length + ' 位') + '</div>';
-        const sessOptsJs = ['','9:30','11:30','2:00','跨場'];
+        h += '<div style="font-size:13px;color:var(--muted);margin-bottom:8px">' + (schedStaffSessionFilter === '全部' ? '共 ' + active.length + ' 位在職服事夥伴' : esc(sessName(schedStaffSessionFilter)) + '：' + active.length + ' 位') + '</div>';
+        const sessOptsJs = [''].concat(SESSIONS.map(function(x) { return x.label; }), ['跨場']);
         active.forEach(function(s) {
           const cur = s.homeSession || '';
           let sel = '<select onchange="schedSetStaffSession(' + s.rowIndex + ',this.value)" style="border:1.5px solid var(--border);border-radius:8px;padding:5px 6px;font-size:12px;color:var(--teal);background:#FFF;cursor:pointer">';
           sessOptsJs.forEach(function(o) {
-            sel += '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + (o === '' ? '未分場' : o) + '</option>';
+            sel += '<option value="' + esc(o) + '"' + (o === cur ? ' selected' : '') + '>' + (o === '' ? '未分場' : esc(sessName(o))) + '</option>';
           });
           sel += '</select>';
           h += '<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;background:#FDFCF9">';
@@ -3175,7 +3465,7 @@ function toggleRole() {
       if (!slots.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:32px">目前沒有排班資料</div>';
       const byDate = {};
       slots.forEach(function(s) {
-        if (schedSessionFocus !== '全部' && s.session !== schedSessionFocus) return; // 場次焦點過濾
+        if (!schedFocusHas_(s.session)) return; // 場次焦點過濾
         if (!byDate[s.date]) byDate[s.date] = []; byDate[s.date].push(s.session);
       });
       const dayNames = ['日','一','二','三','四','五','六'];
@@ -3192,7 +3482,7 @@ function toggleRole() {
           const border = si < byDate[date].length-1 ? 'border-bottom:1px solid var(--border);' : '';
           h += '<div style="padding:10px 14px;background:#FFF;' + border + '">';
           // 場次標頭：比照管理者排班 grid（場次 + 黃色人數徽章）
-          h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;color:var(--muted)">' + sess + '</span><span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">' + people.length + ' 人</span></div>';
+          h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</span><span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">' + people.length + ' 人</span></div>';
           if (!people.length) {
             h += '<div style="font-size:13px;color:#BDBDBD;font-style:italic">尚無人</div>';
           } else {
@@ -3297,10 +3587,12 @@ function toggleRole() {
 
     function schedToggleWeek() { schedCollapseFilled = !schedCollapseFilled; renderScheduleTab(document.getElementById('mainContent')); }
 
+    // 依「週」分組（週日＋隔天週一的延遲直播算同一週），slots 已按日期排好
     function schedGroupByWeek(slots) {
-      const weeks = []; let lastDate = null; let cur = null;
+      const weeks = []; let lastKey = null; let cur = null;
       slots.forEach(function(s) {
-        if (s.date !== lastDate) { cur = { date: s.date, slots: [] }; weeks.push(cur); lastDate = s.date; }
+        const k = weekKeyOf(s.date);
+        if (k !== lastKey) { cur = { date: s.date, slots: [] }; weeks.push(cur); lastKey = k; }
         cur.slots.push(s);
       });
       return weeks;
@@ -3441,7 +3733,7 @@ function toggleRole() {
     // 排班已發布後，夥伴申請調整某場次（不直接覆蓋 Final，送 change_requested 給管理者）
     function schedRequestChange(date, session) {
       const period = schedViewData && schedViewData.period; if (!period) return;
-      const reason = prompt('排班已發布。要向管理者申請調整「' + schedFmtDate(date) + '（日）' + session + '」嗎？\n請簡短說明原因（例：臨時有事、想換場次）：');
+      const reason = prompt('排班已發布。要向管理者申請調整「' + fmtDateDay(date) + ' ' + sessTime(session) + '」嗎？\n請簡短說明原因（例：臨時有事、想換場次）：');
       if (reason === null) return;        // 按取消
       const trimmed = String(reason).trim();
       if (!trimmed) { showToast('請填寫調整原因'); return; }
@@ -3616,7 +3908,7 @@ function toggleRole() {
         schedUnfilledData.unfilled.forEach(function(u) { people.push({ name: u.name, home: u.homeSession || '未分場', status: 'unfilled', changeReq: false }); });
       }
       // 場次焦點過濾：只看該場（跨場者也納入，因為他也服事這場）
-      if (schedSessionFocus !== '全部') people = people.filter(function(p){ return p.home === schedSessionFocus || p.home === '跨場'; });
+      if (schedSessionFocus !== '全部') people = people.filter(function(p){ return schedFocusHome_(p.home); });
       const changeReq = people.filter(function(p){ return p.changeReq; }).map(function(p){ return p.name; });
       const filledN = people.filter(function(p){return p.status==='filled';}).length;
       const unavailN = people.filter(function(p){return p.status==='unavailable';}).length;
@@ -3635,12 +3927,12 @@ function toggleRole() {
       // ── 依場次分組顯示誰已填／未填（#1）──
       const _qaU_ = function(v){ return JSON.stringify(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
       const sortName = function(a, b){ return a.name.localeCompare(b.name, 'zh-TW'); };
-      ['9:30','11:30','2:00','跨場','未分場'].forEach(function(sessName) {
-        const group = people.filter(function(p){ return p.home === sessName; }).sort(sortName);
+      SESSIONS.map(function(x) { return x.label; }).concat(['跨場','未分場']).forEach(function(homeKey) {
+        const group = people.filter(function(p){ return p.home === homeKey; }).sort(sortName);
         if (!group.length) return;
         const gUnfilled = group.filter(function(p){ return p.status==='unfilled'; });
         h += '<div style="margin-bottom:14px">';
-        h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="font-size:14px;font-weight:700;color:var(--teal)">' + sessName + '</div><span style="font-size:11px;color:var(--muted)">已填 ' + group.filter(function(p){return p.status==='filled';}).length + ' · 未填 ' + gUnfilled.length + '</span>';
+        h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="font-size:14px;font-weight:700;color:var(--teal)">' + esc(sessName(homeKey)) + '</div><span style="font-size:11px;color:var(--muted)">已填 ' + group.filter(function(p){return p.status==='filled';}).length + ' · 未填 ' + gUnfilled.length + '</span>';
         if (gUnfilled.length) {
           h += '<button onclick="schedCopyUnfilled(' + _qaU_(gUnfilled.map(function(p){return p.name;})) + ')" style="margin-left:auto;background:#FFF8E1;border:1.5px solid #F57F17;border-radius:6px;padding:3px 9px;font-size:11px;color:#F57F17;font-weight:700;cursor:pointer">複製未填 ' + gUnfilled.length + '</button>';
         }
@@ -3685,7 +3977,7 @@ function toggleRole() {
       h += '</div>';
       h += '<div class="sched-two-col">';
       dates.forEach(function(date) {
-        const sessions = byDate[date].filter(function(s){ return schedSessionFocus === '全部' || s === schedSessionFocus; });
+        const sessions = byDate[date].filter(schedFocusHas_);
         if (!sessions.length) return; // 場次焦點過濾：此主日沒有焦點場次就不顯示
         const d = date.split('-');
         const dateLabel = parseInt(d[1]) + '/' + parseInt(d[2]);
@@ -3702,7 +3994,7 @@ function toggleRole() {
           h += '<div style="padding:10px 14px;background:#FFF;' + border + '">';
           // 場次標頭 + 人數徽章（點 8）
           h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">';
-          h += '<span style="font-size:12px;font-weight:700;color:var(--muted)">' + sess + '</span>';
+          h += '<span style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</span>';
           h += '<span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">可服事 ' + cnt.available + '</span>';
           if (cnt.changeRequested) h += '<span style="background:#FFF4E0;color:#B26A00;border:1px solid #F0B860;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">申請調整 ' + cnt.changeRequested + '</span>';
           h += '</div>';
@@ -4337,11 +4629,13 @@ function toggleRole() {
       document.addEventListener('DOMContentLoaded', function() {
         renderNav();
         loadHistorical();
+        loadSessionConfig();
         schedEnsureIdentity();
       });
     } else {
       renderNav();
       loadHistorical();
+      loadSessionConfig();
       schedEnsureIdentity();
     }
 
@@ -4370,7 +4664,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-10-27·d4a92e';
+      var VERSION = '2026-11-30·c96da3';
       var applying = false;
 
       function showUpdatedToast(ver) {
