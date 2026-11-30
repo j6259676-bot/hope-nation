@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --yellow: #F2C94C; --yellow-light: #FDF6E0; --yellow-dark: #D4A82E; --sand: #C8956A;
+      --yellow: #FFCC32; --yellow-light: #FDF6E0; --yellow-dark: #D4A82E; --sand: #C8956A;
       --teal: #2D3A3A; --steel: #5A7080; --black: #1E1E1E; --white: #FFFFFF;
       --bg: #F5F4F0; --border: #E5E2DA; --border-light: #EEEAE2; --muted: #9A9690;
       --safe-top: env(safe-area-inset-top);
@@ -74,6 +74,11 @@
       min-height: 48px;
     }
     .nav-btn:active { background: rgba(255,255,255,0.05); }
+    /* 管理者 6 個分頁：窄螢幕平均分寬，不要出現橫向捲動 */
+    @media (max-width: 440px) {
+      .nav { padding: 0 4px; }
+      .nav-btn { flex: 1 1 0; min-width: 0; padding: 14px 2px 12px; letter-spacing: 0; }
+    }
     .nav-btn.active { color: var(--yellow); font-weight: 700; border-bottom-color: var(--yellow); }
 
     .main { max-width: 540px; margin: 0 auto; padding: 16px 16px calc(120px + var(--safe-bottom)); }
@@ -618,7 +623,8 @@
     }
 
     const staffTabs = ['record', 'search', 'schedule', 'links'];
-    const adminTabs = ['record', 'search', 'gathering', 'dashboard', 'dedupe', 'schedule', 'links']; // 'photo'（合照）暫時隱藏，保留 renderPhotoTab 程式碼供日後啟用
+    const adminTabs = ['record', 'search', 'schedule', 'gathering', 'dashboard', 'more']; // 2026-11-30 James：管理者最常用排班／聚會／數據，留在第一層；連結、去重收進「更多」。'photo'（合照）暫時隱藏
+    const moreTabs = ['links', 'dedupe'];
 
     // 去重審核 state
     let dedupeGroups = [];
@@ -691,14 +697,15 @@
 
     function renderNav() {
       const tabs = isAdmin ? adminTabs : staffTabs;
-      const labels = { record: '記錄', search: '查詢', gathering: '聚會', dashboard: '總覽', dedupe: '去重', photo: '合照', schedule: '排班', links: '連結' };
-      document.getElementById('navBar').innerHTML = tabs.map(t =>
-        '<button class="nav-btn ' + (activeTab === t ? 'active' : '') + '" onclick="switchTab(\'' + t + '\')">' + labels[t] + '</button>'
-      ).join('');
+      const labels = { record: '記錄', search: '查詢', gathering: '聚會', dashboard: '數據', dedupe: '去重', photo: '合照', schedule: '排班', links: '連結', more: '更多' };
+      document.getElementById('navBar').innerHTML = tabs.map(t => {
+        const on = activeTab === t || (t === 'more' && moreTabs.includes(activeTab));
+        return '<button class="nav-btn ' + (on ? 'active' : '') + '" onclick="switchTab(\'' + t + '\')">' + labels[t] + '</button>';
+      }).join('');
       document.getElementById('adminTag').hidden = !isAdmin;
       document.getElementById('adminBtn').textContent = isAdmin ? '登出 Admin' : '管理者登入';
       updateHandbookLink_();
-      if (!tabs.includes(activeTab)) activeTab = 'record';
+      if (!tabs.includes(activeTab) && !(isAdmin && moreTabs.includes(activeTab))) activeTab = 'record';
       renderTab();
     }
 
@@ -712,6 +719,23 @@ function renderTab() {
       else if (activeTab === 'photo') renderPhotoTab(main);
       else if (activeTab === 'schedule') renderScheduleTab(main);
       else if (activeTab === 'links') renderLinksTab(main);
+      else if (activeTab === 'more') renderMoreTab(main);
+    }
+
+    // 「更多」：管理者偶爾才用的三個功能
+    function renderMoreTab(el) {
+      const items = [
+        { tab: 'links', icon: 'external', name: '連結', desc: '服事夥伴常用的連結與分享文案' },
+        { tab: 'dedupe', icon: 'merge', name: '去重', desc: '把同一位家人的重複紀錄合在一起' }
+      ];
+      let h = '<div class="anim-fade"><div class="section-title">更多</div><div class="adm-card">';
+      items.forEach(function(it, i) {
+        h += '<button onclick="switchTab(\'' + it.tab + '\')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;border:none;background:#FFF;cursor:pointer;' + (i ? 'border-top:1px solid var(--border-light);' : '') + '">';
+        h += '<span class="adm-ic todo">' + lucide(it.icon) + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:var(--teal)">' + it.name + '</span><span style="display:block;font-size:12.5px;color:var(--muted);margin-top:1px">' + it.desc + '</span></span>';
+        h += '<span style="color:var(--muted)">' + lucide('chevron-right') + '</span></button>';
+      });
+      h += '</div></div>';
+      el.innerHTML = h;
     }
 
     function switchTab(tab) { if (tab !== 'schedule') schedStopOverviewPoll(); activeTab = tab; renderNav(); }
@@ -848,8 +872,8 @@ function toggleRole() {
       html += '<div style="width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px"></div>';
       html += '<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">';
       if (p.photo) {
-        const bigUrl = p.photo.replace('sz=w400', 'sz=w2000');
-        html += '<img src="' + p.photo + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border-light);cursor:zoom-in;flex-shrink:0" onclick="openPhotoLightbox(\'' + bigUrl + '\')" alt="">';
+        const bigUrl = safePhotoUrl_(p.photo).replace('sz=w400', 'sz=w2000');
+        html += '<img src="' + esc(safePhotoUrl_(p.photo)) + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border-light);cursor:zoom-in;flex-shrink:0" onclick="openPhotoLightbox(' + _qaJ_(bigUrl) + ')" alt="">';
       } else {
         html += avatarHTML('', p.name, p.gender, 64);
       }
@@ -968,7 +992,7 @@ function toggleRole() {
     function getSessionClass(s) { if (s === '9:30') return '930'; if (s === '11:30') return '1130'; if (s === '2:00') return '200'; return 'mon'; }
     function avatarHTML(photo, name, gender, size) {
       size = size || 38;
-      if (photo) return '<img src="' + photo + '" class="avatar" style="width:' + size + 'px;height:' + size + 'px" alt="">';
+      if (photo) return '<img src="' + esc(safePhotoUrl_(photo)) + '" class="avatar" style="width:' + size + 'px;height:' + size + 'px" alt="">';
       const bg = gender === '女' ? '#F3E8EF' : '#E6EEF3';
       const color = gender === '女' ? '#9B6B8A' : '#5A7080';
       return '<div class="avatar-placeholder" style="width:' + size + 'px;height:' + size + 'px;background:' + bg + ';font-size:' + (size * 0.42) + 'px;color:' + color + '">' + ((name||'?')[0]) + '</div>';
@@ -976,6 +1000,13 @@ function toggleRole() {
     function sessionTagHTML(s) { if (!s) return ''; return '<span class="session-tag" style="background:' + sessColor(s) + ';color:' + sessTextColor(s) + '">' + esc(sessName(s)) + '</span>'; }
     const FLAGS = {"台灣":"🇹🇼","美國":"🇺🇸","日本":"🇯🇵","韓國":"🇰🇷","菲律賓":"🇵🇭","越南":"🇻🇳","香港":"🇭🇰","新加坡":"🇸🇬","印尼":"🇮🇩","印度":"🇮🇳","馬來西亞":"🇲🇾","泰國":"🇹🇭","中國":"🇨🇳","China":"🇨🇳","Taiwan":"🇹🇼"};
     function getFlag(c) { return FLAGS[c] || ''; } // 未知國家不顯示圖示（設計規則：不用 emoji 當圖示；國旗為資料保留）
+    // 照片網址只收 Google 雲端／圖片網域與 base64 圖片，其他一律丟掉（避免試算表裡被填進奇怪網址）
+    function safePhotoUrl_(u) {
+      u = String(u || '');
+      if (/^https:\/\/([a-z0-9-]+\.)*(google|googleusercontent)\.com\//i.test(u)) return u;
+      if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)) return u;
+      return '';
+    }
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function compressImage(dataUrl, maxWidth, quality, callback) {
       const img = new Image();
@@ -1011,7 +1042,7 @@ function toggleRole() {
         if (recordPersons.length > 1) html += '<button onclick="removeRecordPerson(' + idx + ')" style="position:absolute;top:10px;right:12px;background:none;border:none;color:#CCC;font-size:18px;cursor:pointer">×</button>';
         html += '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">';
         html += '<div class="photo-upload' + (p.photo ? ' has-photo' : '') + '" onclick="triggerPhotoUpload(' + idx + ')">';
-        if (p.photo) html += '<img src="' + p.photo + '">';
+        if (p.photo) html += '<img src="' + esc(safePhotoUrl_(p.photo)) + '">';
         else html += '<div style="text-align:center;line-height:1.2"><div style="font-size:20px;color:var(--muted)">+</div><div style="font-size:9px;color:var(--muted);font-weight:500">照片</div></div>';
         html += '</div>';
         html += '<input type="file" id="photoInput' + idx + '" accept="image/*" capture="environment" style="display:none" onchange="handlePhotoUpload(' + idx + ', this)">';
@@ -1216,8 +1247,8 @@ function toggleRole() {
           if (isOpen) {
             html += '<div class="search-card-expand anim-fade">';
             if (p.photo) {
-              const bigUrl = p.photo.replace('sz=w400', 'sz=w2000');
-              html += '<div style="text-align:center;margin-bottom:12px"><img src="' + p.photo + '" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid var(--yellow-light);cursor:zoom-in" onclick="openPhotoLightbox(\'' + bigUrl + '\')" alt="點擊放大"></div>';
+              const bigUrl = safePhotoUrl_(p.photo).replace('sz=w400', 'sz=w2000');
+              html += '<div style="text-align:center;margin-bottom:12px"><img src="' + esc(safePhotoUrl_(p.photo)) + '" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid var(--yellow-light);cursor:zoom-in" onclick="openPhotoLightbox(' + _qaJ_(bigUrl) + ')" alt="點擊放大"></div>';
             }
             html += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">性別: ' + esc(p.gender || '未知') + ' · 最近更新: ' + esc(p.date || '') + ' · 記錄者: ' + esc(p.submitter) + '</div>';
             // identity 靠姓名字串，同名的人會被歸成同一張卡；無法安全自動拆開，改成提醒夥伴自己判讀
@@ -2635,7 +2666,7 @@ function toggleRole() {
         + '<div style="margin-bottom:12px;color:#2E7D32">' + lucide('check-circle', 32) + '</div>'
         + '<div style="font-size:16px;font-weight:700;margin-bottom:8px">完成！</div>'
         + '<div style="font-size:13px;color:#9A9690;margin-bottom:20px">照片已寫入 Hope Nation</div>'
-        + '<button onclick="photoReset()" style="padding:12px 24px;background:#1D292E;border:none;border-radius:10px;font-size:14px;font-weight:700;color:#F2C94C;cursor:pointer">再上傳一張</button>'
+        + '<button onclick="photoReset()" style="padding:12px 24px;background:#1D292E;border:none;border-radius:10px;font-size:14px;font-weight:700;color:#FFCC32;cursor:pointer">再上傳一張</button>'
         + '</div>';
     }
 
@@ -2744,7 +2775,7 @@ function toggleRole() {
         + '</div></div>';
       html += '<div style="display:flex;gap:8px;margin-bottom:12px">';
       if (matched > 0) html += '<button onclick="photoSelectAll()" style="flex:1;padding:12px;background:#FDF6E0;border:1.5px solid #D4A82E;border-radius:10px;font-size:14px;font-weight:700;color:#D4A82E;cursor:pointer">全選已配對 (' + matched + ')</button>';
-      if (checkedCount > 0) html += '<button onclick="photoSubmit()" style="flex:1;padding:12px;background:#1D292E;border:none;border-radius:10px;font-size:14px;font-weight:700;color:#F2C94C;cursor:pointer">提交 ' + checkedCount + ' 張</button>';
+      if (checkedCount > 0) html += '<button onclick="photoSubmit()" style="flex:1;padding:12px;background:#1D292E;border:none;border-radius:10px;font-size:14px;font-weight:700;color:#FFCC32;cursor:pointer">提交 ' + checkedCount + ' 張</button>';
       html += '</div><div style="display:flex;flex-direction:column;gap:8px">';
       photoMatches.forEach(function(m, idx) {
         const isHasPhoto = m.matchStatus === 'has_photo';
@@ -2754,13 +2785,13 @@ function toggleRole() {
         const canCheck = isMatched || (manualSel && !manualSel.hasPhoto);
         const isManualNeeded = m.matchStatus === 'unmatched' || m.matchStatus === 'device_name';
         const bg = isHasPhoto ? '#F5F5F5' : isManualNeeded ? '#FFFBF0' : '#FFFFFF';
-        const border = isHasPhoto ? '#E0E0E0' : isManualNeeded ? '#F2C94C' : '#E5E2DA';
+        const border = isHasPhoto ? '#E0E0E0' : isManualNeeded ? '#FFCC32' : '#E5E2DA';
         html += '<div style="background:' + bg + ';border:1.5px solid ' + border + ';border-radius:12px;padding:12px;display:flex;align-items:flex-start;gap:10px">';
         if (canCheck) {
           html += '<div onclick="photoToggleCheck(' + idx + ')" style="flex-shrink:0;width:22px;height:22px;border-radius:6px;border:2px solid '
             + (isChecked ? '#1D292E' : '#D0CCBF') + ';background:' + (isChecked ? '#1D292E' : '#FFF')
             + ';display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:2px">'
-            + (isChecked ? '<span style="color:#F2C94C;font-size:14px;line-height:1">&#10003;</span>' : '') + '</div>';
+            + (isChecked ? '<span style="color:#FFCC32;font-size:14px;line-height:1">&#10003;</span>' : '') + '</div>';
         } else {
           html += '<div style="flex-shrink:0;width:22px;height:22px"></div>';
         }
@@ -2773,7 +2804,7 @@ function toggleRole() {
         } else if (isMatched) {
           html += '<div style="font-size:12px;color:#2D7D2D">&#8594; ' + esc(m.matchedPerson.name) + ' <span style="color:#AAA;font-size:11px">(' + m.matchScore + '%)</span></div>';
         } else {
-          html += '<select onchange="photoManualSelect(' + idx + ',this)" style="width:100%;font-size:13px;padding:6px 8px;border:1.5px solid #F2C94C;border-radius:8px;background:#FFF">'
+          html += '<select onchange="photoManualSelect(' + idx + ',this)" style="width:100%;font-size:13px;padding:6px 8px;border:1.5px solid #FFCC32;border-radius:8px;background:#FFF">'
             + '<option value="">&#8212; 請選擇對應的人 &#8212;</option>'
             + allPersonsList.map(function(p) {
                 const label = esc(p.name) + (p.ytId ? ' (' + esc(p.ytId) + ')' : '') + (p.hasPhoto ? ' ✓' : '');
@@ -2936,23 +2967,21 @@ function toggleRole() {
       h += renderSchedPeriodSwitch_(period);
       const pStatus = period.published ? ' · 已發布' : ' · 填寫中';
       h += '<div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px">' + period.startDate + ' — ' + period.endDate + pStatus + '</div>';
-      const tabs = [
-        { key:'fill', label:'我的服事' },
-        { key:'roster', label:'一起服事' }
-      ];
       if (isAdmin) {
-        const pendingCount = (schedOverviewData && schedOverviewData.grid) ? Object.values(schedOverviewData.grid).reduce(function(a, cells){ return a + cells.filter(function(c){return c.status==='change_requested';}).length; }, 0) : 0;
-        tabs.push({ key:'overview', label:'總覽', badge: pendingCount });
-        tabs.push({ key:'staff', label:'管理名單' });
+        h += _schedAdminTabBar_();
+      } else {
+        const tabs = [
+          { key:'fill', label:'我的服事' },
+          { key:'roster', label:'一起服事' }
+        ];
+        h += '<div style="display:flex;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden">';
+        tabs.forEach(function(t, i) {
+          const active = schedSubView === t.key;
+          const border = i < tabs.length-1 ? 'border-right:1.5px solid var(--border);' : '';
+          h += '<button onclick="schedSwitchView(\'' + t.key + '\')" style="flex:1;padding:10px;border:none;' + border + 'font-size:14px;font-weight:' + (active?'700':'400') + ';background:' + (active?'var(--black)':'#FFF') + ';color:' + (active?'var(--yellow)':'var(--muted)') + ';cursor:pointer;white-space:nowrap">' + t.label + '</button>';
+        });
+        h += '</div>';
       }
-      h += '<div style="display:flex;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden">';
-      tabs.forEach(function(t, i) {
-        const active = schedSubView === t.key;
-        const border = i < tabs.length-1 ? 'border-right:1.5px solid var(--border);' : '';
-        const badge = (t.badge && t.badge > 0) ? '<span style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:4px;background:#E53935;color:#FFF;border-radius:8px;font-size:10px;font-weight:700;vertical-align:middle">' + t.badge + '</span>' : '';
-        h += '<button onclick="schedSwitchView(\'' + t.key + '\')" style="flex:1;padding:10px;border:none;' + border + 'font-size:14px;font-weight:' + (active?'700':'400') + ';background:' + (active?'var(--black)':'#FFF') + ';color:' + (active?'var(--yellow)':'var(--muted)') + ';cursor:pointer;white-space:nowrap">' + t.label + badge + '</button>';
-      });
-      h += '</div>';
       // 場次焦點篩選（各自專注自己的場次）：套用我的服事 / 一起服事 / 總覽
       if (schedSubView === 'fill' || schedSubView === 'roster' || schedSubView === 'overview') {
         h += renderSchedSessionFocus_(period);
@@ -3080,7 +3109,7 @@ function toggleRole() {
         h += '<div style="font-size:11px;color:var(--muted)">缺人</div></div>';
         // 已有人
         h += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">';
-        h += '<div style="' + sm + 'background:#E8F5E9;color:#2E7D32;border-color:#A5D6A7">Rally ✓</div>';
+        h += '<div style="' + sm + 'background:#E8F5E9;color:#2E7D32;border-color:#A5D6A7">Rally ' + lucide('check', 12) + '</div>';
         h += '<div style="font-size:11px;color:var(--muted)">已有人選</div></div>';
         // 我選的
         h += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">';
@@ -3126,7 +3155,7 @@ function toggleRole() {
         const pname = (plabel && plabel.label) ? plabel.label : (period.startDate + ' — ' + period.endDate);
         h += '<div style="background:#EEF3F8;border:1.5px solid #B9CBDD;border-radius:12px;padding:12px 14px;margin-bottom:12px"><div style="font-size:14px;font-weight:700;color:#33506E;margin-bottom:3px">你正在看 ' + esc(pname) + '的班表' + (period.published ? '（已發布）' : '') + '</div><div style="font-size:12px;color:#48688A;line-height:1.6">' + (period.published ? '這期已經定案。要更動請點該場次送出「申請調整」，管理者會再跟你確認。' : '這期還在收意願。要填最新一期請點上方的期別切換。') + '</div></div>';
       } else if (period.published) {
-        h += '<div style="background:#E8F5E9;border:1.5px solid #A5D6A7;border-radius:12px;padding:12px 14px;margin-bottom:12px"><div style="font-size:14px;font-weight:700;color:#2E7D32;margin-bottom:3px">✓ 排班已發布</div><div style="font-size:12px;color:#3A6B45;line-height:1.6">下方是最終安排。若需更動，點該場次送出「申請調整」，管理者收到後會再跟你確認，不會直接改掉已公布的班表。</div></div>';
+        h += '<div style="background:#E8F5E9;border:1.5px solid #A5D6A7;border-radius:12px;padding:12px 14px;margin-bottom:12px"><div style="font-size:14px;font-weight:700;color:#2E7D32;margin-bottom:3px;display:flex;align-items:center;gap:5px">' + lucide('check', 15) + '排班已發布</div><div style="font-size:12px;color:#3A6B45;line-height:1.6">下方是最終安排。若需更動，點該場次送出「申請調整」，管理者收到後會再跟你確認，不會直接改掉已公布的班表。</div></div>';
       }
 
       // ── 我這期的服事摘要（含 Host，#2）──
@@ -3147,7 +3176,7 @@ function toggleRole() {
         h += '<div style="display:flex;flex-direction:column;gap:6px">';
         myServe.forEach(function(m) {
           const isHost = m.role === 'Host';
-          h += '<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600;color:var(--black);min-width:78px">' + fmtDateDay(m.date) + '</span><span style="color:var(--muted);min-width:42px">' + esc(sessTime(m.session)) + '</span><a href="playbook.html#' + playbookIdForRole_(m.role) + '" title="看這個角色的手冊" style="text-decoration:none;' + (isHost ? 'background:#FFF;border:1px solid var(--border);color:var(--muted)' : 'background:var(--teal);color:#FFF') + ';border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">' + (m.assigned ? '✓ ' : '') + esc(m.role) + '</a></div>';
+          h += '<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:600;color:var(--black);min-width:78px">' + fmtDateDay(m.date) + '</span><span style="color:var(--muted);min-width:42px">' + esc(sessTime(m.session)) + '</span><a href="playbook.html#' + playbookIdForRole_(m.role) + '" title="看這個角色的手冊" style="text-decoration:none;' + (isHost ? 'background:#FFF;border:1px solid var(--border);color:var(--muted)' : 'background:var(--teal);color:#FFF') + ';border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700">' + (m.assigned ? lucide('check', 11) + ' ' : '') + esc(m.role) + '</a></div>';
         });
         h += '</div>';
       }
@@ -3235,7 +3264,7 @@ function toggleRole() {
                 chipLabel = role + (otherCount ? ' +' + otherCount : '');
               } else if (otherCount > 0) {
                 chipStyle = 'background:#E8F5E9;color:#2E7D32;border-color:#A5D6A7;';
-                chipLabel = role + ' ✓';
+                chipLabel = role + ' ' + lucide('check', 12);
               } else {
                 chipStyle = 'background:#FFF;color:var(--muted);border-color:var(--border);';
                 chipLabel = role;
@@ -3423,17 +3452,18 @@ function toggleRole() {
     }
 
     function _schedAdminTabBar_() {
+      const pending = (schedOverviewData && schedOverviewData.grid) ? Object.values(schedOverviewData.grid).reduce(function(a, cells){ return a + cells.filter(function(c){ return c.status === 'change_requested'; }).length; }, 0) : 0;
       const tabs = [
-        { key:'overview', label:'總覽' },
-        { key:'fill', label:'我的排班' },
-        { key:'mine', label:'我的服事' },
-        { key:'staff', label:'管理名單' }
+        { key:'overview', label:'總覽', badge: pending },
+        { key:'fill', label:'我的服事' },
+        { key:'roster', label:'一起服事' }
       ];
       let h = '<div style="display:flex;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden">';
       tabs.forEach(function(t, i) {
         const active = schedSubView === t.key;
         const border = i < tabs.length-1 ? 'border-right:1.5px solid var(--border);' : '';
-        h += '<button onclick="schedSwitchView(\'' + t.key + '\')" style="flex:1;padding:10px;border:none;' + border + 'font-size:14px;font-weight:' + (active?'700':'400') + ';background:' + (active?'var(--black)':'#FFF') + ';color:' + (active?'var(--yellow)':'var(--muted)') + ';cursor:pointer">' + t.label + '</button>';
+        const badge = t.badge ? '<span style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:4px;background:#B5562F;color:#FFF;border-radius:8px;font-size:10px;font-weight:700;vertical-align:middle">' + t.badge + '</span>' : '';
+        h += '<button onclick="schedSwitchView(\'' + t.key + '\')" style="flex:1;padding:10px;border:none;' + border + 'font-size:14px;font-weight:' + (active?'700':'400') + ';background:' + (active?'var(--black)':'#FFF') + ';color:' + (active?'var(--yellow)':'var(--muted)') + ';cursor:pointer;white-space:nowrap">' + t.label + badge + '</button>';
       });
       h += '</div>';
       return h;
@@ -3445,21 +3475,16 @@ function toggleRole() {
       html += '<div class="section-title">服事排班</div>';
       // Admin 可直接進入管理名單，不需先選人
       if (isAdmin && schedSubView === 'staff') {
-        html += _schedAdminTabBar_();
+        html += '<div class="adm-head"><button class="adm-back" onclick="schedSwitchView(\'overview\')">' + lucide('arrow-left') + '總覽</button><span style="font-size:15px;font-weight:700;color:var(--teal)">服事夥伴名單</span></div>';
         html += renderSchedAdminStaff();
       } else if (isAdmin && schedSubView === 'overview') {
         html += _schedAdminTabBar_();
         try { html += renderSchedAdminOverview(); }
         catch(e) { html += '<div style="color:red;padding:16px;background:#FFF5F5;border-radius:8px;margin:8px 0;font-size:12px">渲染錯誤: ' + (e.message||String(e)) + '</div>'; }
       } else if (!schedPersonRow) {
+        if (isAdmin) html += _schedAdminTabBar_();
         html += _schedIdentityNoticeHtml_();
         html += renderSchedPersonPicker();
-        if (isAdmin) {
-          html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">';
-          html += '<button onclick="schedSwitchView(\'overview\')" style="padding:12px;background:none;border:1.5px solid var(--border);border-radius:12px;color:var(--teal);font-size:14px;font-weight:600;cursor:pointer">排班總覽</button>';
-          html += '<button onclick="schedSwitchView(\'staff\')" style="padding:12px;background:none;border:1.5px solid var(--border);border-radius:12px;color:var(--teal);font-size:14px;font-weight:600;cursor:pointer">管理名單</button>';
-          html += '</div>';
-        }
       } else {
         html += renderSchedMain();
       }
@@ -3770,7 +3795,7 @@ function toggleRole() {
       const rerender = function() { renderScheduleTab(document.getElementById('mainContent')); };
       const finish = function() {
         schedSubmitState = 'done'; schedRosterData = null; rerender();
-        showToast(availCount ? '已送出 ✓ 共 ' + availCount + ' 個場次可服事' : '已送出 ✓');
+        showToast(availCount ? '已送出，共 ' + availCount + ' 個場次可服事' : '已送出');
         setTimeout(function() { schedSubmitState = ''; rerender(); }, 1800);
       };
       // 把還在 debounce 佇列裡的意願立刻 flush，確認＝真的存好了
@@ -3839,7 +3864,7 @@ function toggleRole() {
           schedRosterData = null;
           if (schedHandleStale_(r)) { showToast('名單有更動，請重新選一次名字'); return; }
           if (r && !r.success) { showToast('送出失敗: ' + (r.error || '請重試')); return; }
-          showToast('已送出調整申請，管理者會再跟你確認 ✓');
+          showToast('已送出調整申請，管理者會再跟你確認');
         })
         .withFailureHandler(function(e) { showToast('送出失敗: ' + (e.message||e)); })
         .submitScheduleEntry({ periodId: period.periodId, personRowIndex: schedPersonRow, staffId: schedStaffId, date: date, session: session, status: 'change_requested', roles: cur.roles || [], note: trimmed }, null);
@@ -3940,7 +3965,7 @@ function toggleRole() {
         .withSuccessHandler(function(r) {
           hideLoading();
           if (r && r.success) {
-            showToast(publish ? '已發布 Final 排班 ✓' : '已取消發布');
+            showToast(publish ? '已發布 Final 排班' : '已取消發布');
             schedOverviewData = null; schedUnfilledData = null; schedLoadOverview();
           } else { showToast((r && r.error) || '操作失敗'); }
         })
@@ -4094,7 +4119,10 @@ function toggleRole() {
           h += '</dl></div>';
         });
       }
-      h += '</div></div></div>';
+      h += '</div>';
+      h += '<button class="adm-card" onclick="schedSwitchView(\'staff\')" style="display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;text-align:left;width:100%">';
+      h += '<span class="adm-h3">' + lucide('users') + '服事夥伴名單</span><span style="margin-left:auto;color:var(--muted)">' + lucide('chevron-right') + '</span></button>';
+      h += '</div></div>';
       return h;
     }
 
@@ -4284,7 +4312,7 @@ function toggleRole() {
       h += '<div style="background:#FFF8E1;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:700;color:#F57F17">' + unfilledN + '</div><div style="font-size:11px;color:#F57F17">未填</div></div>';
       h += '</div>';
       if (changeReq.length > 0) {
-        h += '<div style="background:#FFF4E0;border:1.5px solid #F0B860;border-radius:10px;padding:11px 14px;margin-bottom:14px"><div style="font-size:13px;font-weight:700;color:#B26A00;margin-bottom:3px">⚠ ' + changeReq.length + ' 人申請調整</div><div style="font-size:12px;color:#8A5A12">' + changeReq.map(function(n){return esc(n);}).join('、') + '</div><div style="font-size:11px;color:#A06A20;margin-top:4px">到「排班 grid」看橘色「申請調整」標記，原因在備註。</div></div>';
+        h += '<div style="background:#FFF4E0;border:1.5px solid #F0B860;border-radius:10px;padding:11px 14px;margin-bottom:14px"><div style="font-size:13px;font-weight:700;color:#B26A00;margin-bottom:3px;display:flex;align-items:center;gap:5px">' + lucide('alert-triangle', 15) + changeReq.length + ' 人申請調整</div><div style="font-size:12px;color:#8A5A12">' + changeReq.map(function(n){return esc(n);}).join('、') + '</div><div style="font-size:11px;color:#A06A20;margin-top:4px">到「排班 grid」看橘色「申請調整」標記，原因在備註。</div></div>';
       }
       if (!people.length) return h + '<div class="card" style="text-align:center;color:var(--muted);padding:24px">尚無服事夥伴資料</div>';
 
@@ -4318,124 +4346,6 @@ function toggleRole() {
       return h;
     }
 
-    function renderSchedAdminGrid_() {
-      const grid = schedOverviewData.grid || {};
-      const slots = schedOverviewData.slots || [];
-      const counts = schedOverviewData.counts || {};
-      const period = schedOverviewData.period;
-      const roles = (period && period.openableRoles) ? period.openableRoles : ['IT', 'Rally', '主持'];
-      const byDate = {};
-      slots.forEach(function(s) {
-        if (!byDate[s.date]) byDate[s.date] = [];
-        byDate[s.date].push(s.session);
-      });
-      const dayNames = ['日','一','二','三','四','五','六'];
-      let h = '';
-      const dates = Object.keys(byDate).sort();
-      if (!dates.length) return '<div class="card" style="text-align:center;color:var(--muted);padding:24px">本期尚無排班 slot</div>';
-      // 意願 vs Final 圖例（點 3）
-      h += '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FDFCF9;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:11px;color:var(--muted)">';
-      h += '<span style="display:inline-flex;align-items:center;gap:4px"><span style="background:#E8F5E9;color:#2E7D32;border-radius:4px;padding:1px 6px">意願</span>夥伴自己勾的</span>';
-      h += '<span style="display:inline-flex;align-items:center;gap:4px"><span style="background:var(--teal);color:#FFF;border-radius:4px;padding:1px 6px">✓ Final</span>你最終指派的</span>';
-      h += '<span style="display:inline-flex;align-items:center;gap:4px"><span style="background:#FFF;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:1px 6px">Host</span>預設接待</span>';
-      h += '</div>';
-      h += '<div class="sched-two-col">';
-      dates.forEach(function(date) {
-        const sessions = byDate[date].filter(schedFocusHas_);
-        if (!sessions.length) return; // 場次焦點過濾：此主日沒有焦點場次就不顯示
-        const d = date.split('-');
-        const dateLabel = parseInt(d[1]) + '/' + parseInt(d[2]);
-        const dayOfWeek = dayNames[new Date(date + 'T00:00:00').getDay()];
-        h += '<div style="margin-bottom:10px;border-radius:12px;overflow:hidden;border:1.5px solid var(--border)">';
-        h += '<div style="background:var(--black);color:var(--yellow);font-size:13px;font-weight:700;padding:9px 14px">' + dateLabel + '（' + dayOfWeek + '）</div>';
-        sessions.forEach(function(sess, si) {
-          const key = date + '|' + sess;
-          const cells = grid[key] || [];
-          const available = cells.filter(function(c) { return c.status === 'available' || c.status === 'assigned'; });
-          const changeReqCells = cells.filter(function(c) { return c.status === 'change_requested'; });
-          const cnt = (counts[key] || { available: available.length, assigned: 0, changeRequested: changeReqCells.length });
-          const border = si < sessions.length-1 ? 'border-bottom:1px solid var(--border);' : '';
-          h += '<div style="padding:10px 14px;background:#FFF;' + border + '">';
-          // 場次標頭 + 人數徽章（點 8）
-          h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">';
-          h += '<span style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</span>';
-          h += '<span style="background:var(--yellow);color:var(--black);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">可服事 ' + cnt.available + '</span>';
-          if (cnt.changeRequested) h += '<span style="background:#FFF4E0;color:#B26A00;border:1px solid #F0B860;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">申請調整 ' + cnt.changeRequested + '</span>';
-          h += '</div>';
-
-          // 去重（同人同場可能有多列）→ 合併意願、取 adminRole
-          const merged = {};
-          available.forEach(function(c) {
-            const k = c.personRowIndex;
-            if (!merged[k]) merged[k] = { personRowIndex: k, name: c.name, roles: [], adminRole: '' };
-            (c.roles || []).forEach(function(r){ if (r && merged[k].roles.indexOf(r) < 0) merged[k].roles.push(r); });
-            if (c.adminRole && !merged[k].adminRole) merged[k].adminRole = c.adminRole;
-          });
-          const list = Object.keys(merged).map(function(k){ return merged[k]; });
-          const assignedList = list.filter(function(p){ return p.adminRole; });
-          const poolList = list.filter(function(p){ return !p.adminRole; })
-            .sort(function(a, b){ return (b.roles.length>0?1:0) - (a.roles.length>0?1:0); }); // 有意願者優先
-
-          const _qa_ = function(v){ return JSON.stringify(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
-          const encRoles = _qa_(roles), encDate = _qa_(date), encSess = _qa_(sess);
-          const personRow_ = function(p, isAssigned, displayRole) {
-            const tap = 'onclick="schedOpenAssign(' + p.personRowIndex + ',' + _qa_(p.name) + ',' + encDate + ',' + encSess + ',' + encRoles + ',' + _qa_(p.adminRole || '') + ')"';
-            let inner;
-            if (isAssigned) {
-              inner = '';
-              // displayRole 給定時只顯示該角色徽章（每人每角色拆列用）；點擊仍帶整串 adminRole 進指派 sheet
-              (displayRole ? [displayRole] : _splitRoles_(p.adminRole)).forEach(function(rr){
-                inner += '<span style="background:var(--teal);color:#FFF;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:700;text-align:center;flex-shrink:0">' + esc(rr) + '</span>';
-              });
-              inner += '<span style="font-size:13px;font-weight:600">' + esc(p.name) + '</span>';
-            } else {
-              inner = '<span style="font-size:13px;font-weight:600">' + esc(p.name) + '</span>';
-              if (p.roles.length) p.roles.forEach(function(r){ inner += '<span style="background:#E8F5E9;color:#2E7D32;border-radius:4px;padding:1px 6px;font-size:11px">' + esc(r) + '</span>'; });
-              else inner += '<span style="color:var(--muted);font-size:12px">Host</span>';
-            }
-            return '<div ' + tap + ' style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;flex-wrap:wrap;' + (isAssigned?'background:#F2F8F7;margin-bottom:3px;':'') + '">' + inner + '<span style="margin-left:auto;color:#CBD5D3;font-size:15px">›</span></div>';
-          };
-
-          if (!list.length) {
-            h += '<div style="font-size:13px;color:#BDBDBD;font-style:italic">無人</div>';
-          } else {
-            if (assignedList.length) {
-              h += '<div style="font-size:10px;font-weight:700;color:var(--teal);letter-spacing:.5px;margin:2px 0 3px">已排定</div>';
-              // 每人每角色拆成獨立一列，依固定順序 Manager→主持→Rally→IT 排（一人多角色名字會重複，James 同意）
-              const arows = [];
-              assignedList.forEach(function(p){
-                _splitRoles_(p.adminRole).forEach(function(rr){ arows.push({ p: p, role: rr }); });
-              });
-              arows.sort(function(a, b){ return _schedRoleRank_(a.role) - _schedRoleRank_(b.role); });
-              arows.forEach(function(x){ h += personRow_(x.p, true, x.role); });
-            }
-            if (poolList.length) {
-              h += '<div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;margin:' + (assignedList.length?'9px':'2px') + ' 0 3px">Host（接待）</div>';
-              poolList.forEach(function(p){ h += personRow_(p, false); });
-            }
-          }
-          // Manager 直接加人：把沒填／沒服事的夥伴也排進這場（後端 adminAssignRole 會自動新增/覆蓋）
-          h += '<button onclick="schedOpenAddPerson(' + encDate + ',' + encSess + ')" style="margin-top:8px;width:100%;padding:8px;border:1.5px dashed var(--border);border-radius:8px;background:#FBFAF7;color:var(--teal);font-size:12px;font-weight:700;cursor:pointer">＋ 加入夥伴服事</button>';
-          // 申請調整（橘）：顯示名字 + 原因 + 處理鈕（點 4）
-          if (changeReqCells.length) {
-            function _qb_(v){ return JSON.stringify(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-            changeReqCells.forEach(function(c) {
-              h += '<div style="display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-top:1px dashed #F0B860;flex-wrap:wrap;background:#FFFBF2">';
-              h += '<span style="background:#FFF4E0;color:#B26A00;border:1px solid #F0B860;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:700">申請調整</span>';
-              h += '<span style="font-size:13px;font-weight:600">' + esc(c.name) + '</span>';
-              if (c.note) h += '<span style="font-size:12px;color:#8A5A12;flex-basis:100%;padding-left:2px">「' + esc(c.note) + '」</span>';
-              h += '<button onclick="schedOpenAssign(' + c.personRowIndex + ',' + _qb_(c.name) + ',' + _qb_(date) + ',' + _qb_(sess) + ',' + _qb_(roles) + ',' + _qb_(c.adminRole || '') + ')" style="margin-left:auto;background:none;border:1.5px solid #F0B860;border-radius:6px;padding:2px 8px;font-size:11px;color:#B26A00;cursor:pointer">處理</button>';
-              h += '</div>';
-            });
-          }
-          h += '</div>';
-        });
-        h += '</div>';
-      });
-      h += '</div>'; // close .sched-two-col
-      return h;
-    }
-
     function schedCopyUnfilled(names) {
       const text = names.join('\n');
       if (navigator.clipboard) {
@@ -4464,6 +4374,8 @@ function toggleRole() {
         calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
         'check-circle': '<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
         camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+        'bar-chart': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+        merge: '<path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/>',
         filter: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
         'chevron-down': '<path d="m6 9 6 6 6-6"/>',
         search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -5042,7 +4954,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·cffa85';
+      var VERSION = '2026-11-30·44075b';
       var applying = false;
 
       function showUpdatedToast(ver) {
