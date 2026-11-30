@@ -3917,6 +3917,7 @@ function toggleRole() {
         : '<button class="adm-btn pri" style="margin-left:auto" onclick="schedTogglePublish(true)">' + lucide('send') + '發布 Final 排班</button>';
       h += '</div>';
       if (period.published) h += '<div style="font-size:12px;color:var(--muted);margin:-8px 0 12px">已發布：夥伴改動會走「申請調整」</div>';
+      h += renderSchedSessionFocus_(period); // 各場管理者只看自己那場：選擇記在這台裝置（localStorage）
       if (schedOverviewSubView === 'home') return h + renderSchedAdminHome_();
       // 子頁：回首頁＋整期排班／填寫狀況切換
       h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">';
@@ -3932,8 +3933,10 @@ function toggleRole() {
     }
 
     // ── 管理首頁資料：每場缺哪些角色、誰勾了沒被排、誰申請調整 ──
-    function _schedAdminModel_() {
+    function _schedAdminModel_(ignoreFocus) {
       const d = schedOverviewData;
+      const inFocus = function(sess) { return ignoreFocus || schedFocusHas_(sess); };
+      const homeOf = function(row, fallback) { return (d.staffSessions && d.staffSessions[row]) || fallback || '未分場'; };
       const period = d.period;
       const roles = ((period && period.openableRoles && period.openableRoles.length) ? period.openableRoles : ['IT', 'Rally', '主持'])
         .slice().sort(function(a, b) { return _schedRoleRank_(a) - _schedRoleRank_(b); });
@@ -3943,11 +3946,11 @@ function toggleRole() {
       const filled = {};
       Object.keys(grid).forEach(function(k) {
         grid[k].forEach(function(c) {
-          filled[c.personRowIndex] = true;
+          if (ignoreFocus || schedFocusHome_(homeOf(c.personRowIndex, c.homeSession))) filled[c.personRowIndex] = true;
           if (c.adminRole) assignedCount[c.personRowIndex] = (assignedCount[c.personRowIndex] || 0) + 1;
         });
       });
-      const slots = (d.slots || []).map(function(sl) {
+      const slots = (d.slots || []).filter(function(sl) { return inFocus(sl.session); }).map(function(sl) {
         const key = sl.date + '|' + sl.session;
         const byRole = {}, pool = [], reqs = [], seen = {};
         (grid[key] || []).forEach(function(c) {
@@ -3961,7 +3964,7 @@ function toggleRole() {
         return { date: sl.date, session: sl.session, byRole: byRole, pool: pool, reqs: reqs,
                  missing: roles.filter(function(r) { return !byRole[r]; }), future: sl.date >= today };
       });
-      const unfilled = (schedUnfilledData && schedUnfilledData.unfilled) || [];
+      const unfilled = ((schedUnfilledData && schedUnfilledData.unfilled) || []).filter(function(u) { return ignoreFocus || schedFocusHome_(u.homeSession || '未分場'); });
       return { period: period, roles: roles, slots: slots, assignedCount: assignedCount, filledN: Object.keys(filled).length, unfilled: unfilled };
     }
     function _schedSlotLabel_(date, session) {
@@ -4046,7 +4049,7 @@ function toggleRole() {
     // 挑人彈窗：列出勾了這場、還沒排角色的人，這期排最少次的在最上面；點名字 → 既有的角色指派
     function schedOpenSlotPool(date, session) {
       if (!adminToken) { showToast('請先登入 Admin'); return; }
-      const M = _schedAdminModel_();
+      const M = _schedAdminModel_(true); // 挑人不受場次篩選影響
       const x = M.slots.filter(function(s) { return s.date === date && s.session === session; })[0];
       if (!x) return;
       let modal = document.getElementById('schedSlotPoolModal');
@@ -4876,7 +4879,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·8e490b';
+      var VERSION = '2026-11-30·78dbe8';
       var applying = false;
 
       function showUpdatedToast(ver) {
