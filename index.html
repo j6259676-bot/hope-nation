@@ -623,8 +623,8 @@
     }
 
     const staffTabs = ['record', 'search', 'schedule', 'links'];
-    const adminTabs = ['record', 'search', 'schedule', 'gathering', 'dashboard', 'more']; // 2026-11-30 James：管理者最常用排班／聚會／數據，留在第一層；連結、去重收進「更多」。'photo'（合照）暫時隱藏
-    const moreTabs = ['links', 'dedupe'];
+    const adminTabs = ['record', 'search', 'schedule', 'gathering', 'dashboard', 'links']; // 2026-11-30 James：去重頁拿掉（改輸入時提醒＋Claude 每月比對）；'photo'（合照）暫時隱藏
+    const moreTabs = [];
 
     // 去重審核 state
     let dedupeGroups = [];
@@ -719,23 +719,6 @@ function renderTab() {
       else if (activeTab === 'photo') renderPhotoTab(main);
       else if (activeTab === 'schedule') renderScheduleTab(main);
       else if (activeTab === 'links') renderLinksTab(main);
-      else if (activeTab === 'more') renderMoreTab(main);
-    }
-
-    // 「更多」：管理者偶爾才用的三個功能
-    function renderMoreTab(el) {
-      const items = [
-        { tab: 'links', icon: 'external', name: '連結', desc: '服事夥伴常用的連結與分享文案' },
-        { tab: 'dedupe', icon: 'merge', name: '去重', desc: '把同一位家人的重複紀錄合在一起' }
-      ];
-      let h = '<div class="anim-fade"><div class="section-title">更多</div><div class="adm-card">';
-      items.forEach(function(it, i) {
-        h += '<button onclick="switchTab(\'' + it.tab + '\')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;border:none;background:#FFF;cursor:pointer;' + (i ? 'border-top:1px solid var(--border-light);' : '') + '">';
-        h += '<span class="adm-ic todo">' + lucide(it.icon) + '</span><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:700;color:var(--teal)">' + it.name + '</span><span style="display:block;font-size:12.5px;color:var(--muted);margin-top:1px">' + it.desc + '</span></span>';
-        h += '<span style="color:var(--muted)">' + lucide('chevron-right') + '</span></button>';
-      });
-      h += '</div></div>';
-      el.innerHTML = h;
     }
 
     function switchTab(tab) { if (tab !== 'schedule') schedStopOverviewPoll(); activeTab = tab; renderNav(); }
@@ -1049,7 +1032,7 @@ function toggleRole() {
         html += '<div style="flex:1">';
         html += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:700;letter-spacing:1px">第 ' + (idx + 1) + ' 位 (姓名或 YT 至少填一個)</div>';
         html += '<div class="grid-2" style="margin-bottom:0">';
-        html += '<div style="position:relative"><input class="input" id="nameInput' + idx + '" placeholder="姓名" autocomplete="off" value="' + esc(p.name) + '" oninput="nameAC(this,' + idx + ')" onblur="closeACDelayed()"></div>';
+        html += '<div style="position:relative"><input class="input" id="nameInput' + idx + '" placeholder="姓名" autocomplete="off" value="' + esc(p.name) + '" oninput="nameAC(this,' + idx + ')" onblur="closeACDelayed();nameSimilarCheck(' + idx + ')"></div>';
         html += '<div style="position:relative"><input class="input" id="ytInput' + idx + '" placeholder="YT 帳號" autocomplete="off" value="' + esc(p.ytId) + '" oninput="nameAC(this,' + idx + ')" onblur="closeACDelayed()"></div>';
         html += '</div>';
         // 同名確認橫幅容器：靠 DOM 直接填入，不重繪整個 tab（重繪會打斷中文輸入法）
@@ -1555,7 +1538,8 @@ function toggleRole() {
           .withSuccessHandler(function(r){
             hideLoading();
             if (r && r.success === false && r.needConfirm) {
-              if (confirm(r.error + '\n\n仍要合併嗎？')) { runManualMerge(true); }
+              // 2026-11-30 拿掉強制合併：11/2 一次強制合併把另一位的 30 筆紀錄改寫成別人的名字
+              alert(r.error + '\n\n系統不會合併資料不一致的兩個人。如果確定是同一位，請先把其中一筆的性別／國家改成一樣，再合併。');
               return;
             }
             ['mergeConfirmModal','mergePickerModal','editPersonModal'].forEach(function(id){ const m=document.getElementById(id); if(m) m.style.display='none'; });
@@ -1566,7 +1550,7 @@ function toggleRole() {
             } else { showToast((r && r.error) || '合併失敗'); }
           })
           .withFailureHandler(function(e){ hideLoading(); showToast('錯誤: ' + (e.message||e)); })
-          .confirmMerge([src, tgt], canon, null, {}, { force: !!force });
+          .confirmMerge([src, tgt], canon, null, {}, { force: false });
       };
       runManualMerge(false);
     }
@@ -2110,6 +2094,51 @@ function toggleRole() {
       box.insertAdjacentHTML('beforeend', h);
     }
 
+    // ===== 名字很像的提醒（2026-11-30 取代去重頁）=====
+    // 同名有上面的 _checkDuplicateName_；這裡抓「寫法不同的同一位」：
+    // 「麗莎／南昌-麗莎」這種包含關係、「Jennifer  Su／Jennifer Su」只差空白符號的，離開欄位時問一次。
+    function nameSimilarCheck(idx) {
+      setTimeout(function() {
+        const person = recordPersons[idx];
+        const box = document.getElementById('dupWarn' + idx);
+        if (!person || !box || box.childElementCount) return;      // 同名提醒已經在顯示
+        const typed = String(person.name || '').trim();
+        if (person._dupAnswered === typed.toLowerCase()) return;
+        const names = (historicalValues && historicalValues.names) || [];
+        if (names.some(function(n) { return String(n).trim().toLowerCase() === typed.toLowerCase(); })) return;
+        const nm = function(v) { return String(v).toLowerCase().replace(/[\s\-_/()（）·・.,，、|｜]/g, ''); };
+        const minLen = function(v) { return /^[\x00-\x7f]+$/.test(v) ? 3 : 2; };   // 英文 2 個字母太常撞
+        const t = nm(typed);
+        if (t.length < minLen(t)) return;
+        const cands = names.filter(function(n) {
+          const k = nm(n);
+          if (!k) return false;
+          if (k === t) return true;
+          return (k.indexOf(t) >= 0) || (k.length >= minLen(k) && t.indexOf(k) >= 0);
+        }).slice(0, 3);
+        if (!cands.length) return;
+        let h = '<div style="background:#F2F6F8;border:1.5px solid #C3D4DC;border-radius:12px;padding:10px 12px">';
+        h += '<div style="font-size:12px;color:var(--steel);font-weight:700;line-height:1.5;margin-bottom:8px">系統裡有很像的名字，是同一位嗎？選了就用系統裡的名字記錄。</div>';
+        h += '<div style="display:flex;flex-wrap:wrap;gap:8px">';
+        cands.forEach(function(n) {
+          h += '<button data-pick="' + esc(n) + '" style="padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--white);font-size:13px;font-weight:700;cursor:pointer;max-width:100%;overflow-wrap:anywhere">是「' + esc(n) + '」</button>';
+        });
+        h += '<button data-pick="" style="padding:8px 12px;border-radius:10px;border:1.5px solid #C3D4DC;background:var(--white);font-size:13px;font-weight:700;color:var(--steel);cursor:pointer">都不是，是新的人</button>';
+        h += '</div></div>';
+        box.replaceChildren();
+        box.insertAdjacentHTML('beforeend', h);
+        box.querySelectorAll('button[data-pick]').forEach(function(b) {
+          b.onclick = function() {
+            const pick = b.getAttribute('data-pick');
+            const input = document.getElementById('nameInput' + idx);
+            if (pick) { person.name = pick; if (input) input.value = pick; showToast('已改用「' + pick + '」'); }
+            person._dupAnswered = String(person.name).trim().toLowerCase();
+            box.replaceChildren();
+          };
+        });
+      }, 250);
+    }
+
     function dupResolve(idx, isSame) {
       const person = recordPersons[idx];
       const box = document.getElementById('dupWarn' + idx);
@@ -2264,7 +2293,7 @@ function toggleRole() {
         html += '<div style="display:flex;gap:8px;align-items:flex-start;background:#FDECEA;border:1.5px solid #E6A9A1;border-radius:12px;padding:11px 12px;margin-bottom:14px">'
               + '<span style="color:#C0392B;flex-shrink:0;display:flex">' + lucide('alert-triangle', 16) + '</span>'
               + '<span style="font-size:12.5px;color:#8C2E22;font-weight:700;line-height:1.5">'
-              + esc(conflicts.join('、')) + '不同，很可能不是同一個人。不確定就先選「不是同一人」，管理者之後仍可合併。</span></div>';
+              + esc(conflicts.join('、')) + '不同，很可能不是同一個人。系統不會合併；真的是同一位的話，請管理者先把資料改成一致。</span></div>';
       }
 
       html += '<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:18px">';
@@ -2278,7 +2307,6 @@ function toggleRole() {
       const secondary = 'padding:14px;border-radius:14px;border:1.5px solid var(--border);background:var(--white);font-size:15px;font-weight:700;cursor:pointer;min-height:52px';
       if (hasConflict) {
         html += '<button class="btn-primary" style="grid-column:1/-1" onclick="mergeSugDecide(false)">不是同一人</button>';
-        html += '<button style="' + secondary + ';grid-column:1/-1;border-color:#E6A9A1;color:#C0392B" onclick="mergeSugDecide(true)">我確定是同一人，仍要合併</button>';
       } else {
         html += '<button class="btn-primary" style="grid-column:1/-1" onclick="mergeSugDecide(true)">是同一人 — 合併</button>';
         html += '<button style="' + secondary + '" onclick="mergeSugDecide(false)">不是同一人</button>';
@@ -2295,9 +2323,8 @@ function toggleRole() {
     function mergeSugDecide(doMerge) {
       const s = _mergeSuggestions[_mergeSugIdx];
       if (doMerge) {
-        // 面板已顯示衝突＝夥伴看過警示才按下去，帶 force 讓後端閘門放行；
+        // 2026-11-30 起一律不強制合併：有衝突時面板只給「不是同一人」；
         // 沒顯示衝突卻被後端擋下，代表有面板看不到的差異，如實回報不硬闖
-        const sawConflict = (s.conflicts || []).length > 0;
         showLoading();
         google.script.run
           .withSuccessHandler(function(r) {
@@ -2312,7 +2339,7 @@ function toggleRole() {
           })
           .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
           .confirmMerge([s.newName, s.candidate.name], s.candidate.name, null, null,
-                        { force: sawConflict });
+                        { force: false });
       } else {
         _mergeSugIdx++;
         _renderMergeSheet();
@@ -4954,7 +4981,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·44075b';
+      var VERSION = '2026-11-30·91d20d';
       var applying = false;
 
       function showUpdatedToast(ver) {
