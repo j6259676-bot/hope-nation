@@ -21,7 +21,7 @@
     :root {
       --yellow: #FFCC32; --yellow-light: #FDF6E0; --yellow-dark: #D4A82E; --sand: #C8956A;
       --teal: #2D3A3A; --steel: #5A7080; --black: #1E1E1E; --white: #FFFFFF;
-      --bg: #F5F4F0; --border: #E5E2DA; --border-light: #EEEAE2; --muted: #9A9690;
+      --bg: #F5F4F0; --border: #E5E2DA; --border-light: #EEEAE2; --muted: #6E6A64; /* 2026-11-30 由 #9A9690 加深：原本在底色上對比只有 2.7:1，WCAG 要 4.5:1 */
       --safe-top: env(safe-area-inset-top);
       --safe-bottom: env(safe-area-inset-bottom);
     }
@@ -98,7 +98,7 @@
       transition: border-color 0.15s;
     }
     .input:focus { border-color: var(--steel); }
-    select.input { background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239A9690' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+    select.input { background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236E6A64' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
     textarea.input { min-height: 64px; resize: vertical; line-height: 1.5; }
 
     .session-pills { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -264,7 +264,7 @@
       background: var(--white); color: var(--black);
       min-height: 36px;
       -webkit-appearance: none; appearance: none;
-      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%239A9690' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%236E6A64' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 10px center;
       padding-right: 28px;
@@ -374,6 +374,7 @@
     .sf-role.host { color:var(--muted); }
     .sf-me { background:var(--yellow); border-radius:5px; padding:0 4px; font-weight:700; }
     .sf-rrow > .sf-me { justify-self:start; }
+    .sf-count { display:block; margin-top:3px; font-size:12px; font-weight:700; color:var(--teal); }
     .sf-next { display:inline-block; margin-top:3px; font-size:10.5px; font-weight:700; color:var(--black); background:var(--yellow); border-radius:5px; padding:0 5px; }
     .sf-past { display:flex; align-items:center; justify-content:center; gap:4px; width:100%; border:none; background:none; padding:10px; font-size:13px; color:var(--muted); cursor:pointer; }
     .sf-wk { display:grid; grid-template-columns:58px minmax(0,1fr); column-gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--border-light); }
@@ -389,7 +390,9 @@
     .sf-cell.req { background:#EDE0D4; border-color:#C8956A; color:#8A5A33; }
     .sf-roles { grid-column:2; display:flex; flex-direction:column; gap:6px; margin-top:8px; }
     .sf-submit { position:sticky; bottom:calc(8px + var(--safe-bottom)); padding-top:8px; }
-    .sf-none { display:block; margin:10px auto 0; border:none; background:none; color:var(--muted); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+    .sf-save { display:flex; align-items:center; gap:4px; padding:0 16px 10px; margin-top:-4px; font-size:12px; color:var(--muted); }
+    .sf-save.err { color:#B5562F; font-weight:700; }
+    .sf-none { display:block; margin:4px auto 0; min-height:44px; padding:0 16px; border:none; background:none; color:var(--muted); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
     .sf-grid { display:block; }
     @media (min-width: 1040px) {
       .sf-grid { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:16px; align-items:start; }
@@ -715,6 +718,18 @@
     let schedSessionFocus = localStorage.getItem('schedSessionFocus') || '全部'; // 場次焦點：全部/9:30/11:30/2:00，套用我的服事+一起服事+總覽
     let schedShowHelp = localStorage.getItem('schedShowHelp2') === 'true'; // 2026-11-30 起預設收起，從摘要的「怎麼填」打開
     let schedShowPastWeeks = false;  // 已經過去的週預設收起
+    let schedSaveState = '';         // '' | 'saving' | 'saved' | 'error'：填意願頁顯示「已自動儲存」
+    function _schedSaveText_() {
+      if (schedSaveState === 'saving') return '儲存中…';
+      if (schedSaveState === 'saved') return lucide('check', 13) + '已自動儲存';
+      if (schedSaveState === 'error') return '剛剛點的沒存到，請再點一次';
+      return '點了就會自動儲存';
+    }
+    function _schedSaveShow_(st) {
+      schedSaveState = st;
+      const el = document.getElementById('sfSave');
+      if (el) { el.innerHTML = _schedSaveText_(); el.className = 'sf-save' + (st === 'error' ? ' err' : ''); }
+    }
     let schedSubmitState = '';        // 確認送出按鈕狀態：'' | 'sending' | 'done'
     // Admin 總覽
     let schedRosterData = null;      // 公開名冊 { period, slots, roster }（點 7）
@@ -790,7 +805,7 @@ function toggleRole() {
           showToast(r.error || '登入失敗');
         }
       })
-      .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+      .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
       .verifyAdminPassword(pwd);
   }
 }
@@ -799,6 +814,13 @@ function toggleRole() {
       const t = document.getElementById('toast');
       t.textContent = msg; t.classList.remove('hidden');
       setTimeout(() => t.classList.add('hidden'), 2200);
+    }
+    // 錯誤訊息三段式（DESIGN.md B-3）：發生什麼事 → 你可以怎麼做 → 還是不行找誰。原始錯誤留在 console 給管理者查。
+    function errMsg_(e, ctx) {
+      const raw = String((e && e.message) || e || '');
+      try { console.error('[hope-nation]', raw); } catch (x) {}
+      const net = /network|fetch|timeout|load failed|連線|offline/i.test(raw) || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      return (net ? '網路好像斷了' : '系統這次沒有回應') + '，' + (ctx || '你填的還在畫面上') + '。稍等一下再試一次；還是不行，截圖傳給管理者。';
     }
     function showLoading() { document.getElementById('loading').classList.remove('hidden'); }
     function hideLoading() { document.getElementById('loading').classList.add('hidden'); }
@@ -848,10 +870,10 @@ function toggleRole() {
               if (info && info.success) { window._setStaffKey_(info.key); location.reload(); }
               else showToast('取得金鑰失敗');
             })
-            .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+            .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
             .getStaffAccessInfo(adminToken);
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .verifyAdminPassword(pwd);
     }
 
@@ -1239,7 +1261,7 @@ function toggleRole() {
             showToast('已新增 ' + r.count + ' 筆紀錄');
           }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .addPersonRecords(records, recordSession, recordSubmitter);
     }
 
@@ -1321,7 +1343,7 @@ function toggleRole() {
       showLoading();
       google.script.run
         .withSuccessHandler(function(d) { hideLoading(); searchResults = d; expandedId = null; renderSearchTab(document.getElementById('mainContent')); })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .searchData(kw);
     }
     function toggleExpand(idx) {
@@ -1460,7 +1482,7 @@ function toggleRole() {
             if (onLight) onLight();
           } else { showToast((r && r.error) || '更新失敗'); }
         })
-        .withFailureHandler(function(e){ hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+        .withFailureHandler(function(e){ hideLoading(); showToast(errMsg_(e)); })
         .updatePersonInfo(_editPersonOrigName, fields, adminToken);
     }
 
@@ -1490,7 +1512,7 @@ function toggleRole() {
         showLoading();
         google.script.run
           .withSuccessHandler(function(persons){ hideLoading(); allPersonsList = persons || []; open(); })
-          .withFailureHandler(function(e){ hideLoading(); showToast('載入名單失敗: ' + (e.message||e)); })
+          .withFailureHandler(function(e){ hideLoading(); showToast(errMsg_(e)); })
           .getAllPersonsForSearch();
       }
     }
@@ -1587,7 +1609,7 @@ function toggleRole() {
               if (reload) reload();
             } else { showToast((r && r.error) || '合併失敗'); }
           })
-          .withFailureHandler(function(e){ hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+          .withFailureHandler(function(e){ hideLoading(); showToast(errMsg_(e)); })
           .confirmMerge([src, tgt], canon, null, {}, { force: false });
       };
       runManualMerge(false);
@@ -1675,7 +1697,7 @@ function toggleRole() {
       showLoading();
       google.script.run
         .withSuccessHandler(function(d) { hideLoading(); gatherings = d; renderGatheringTab(document.getElementById('mainContent')); })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .getGatherings(adminToken);
     }
     function submitGathering() {
@@ -1694,7 +1716,7 @@ function toggleRole() {
           gatherSession = ''; gatherStaffTouched = false;
           renderGatheringTab(document.getElementById('mainContent'));
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .addGatheringRecord({ date, session: gatherSession, count: parseInt(count), note, staffCount: staffCount }, adminToken);
     }
 
@@ -1764,7 +1786,7 @@ function toggleRole() {
             showToast('已更新紀錄'); loadGatherings();
           } else { showToast((r && r.error) || '更新失敗'); }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message || e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .updateGatheringRecord({
           rowIndex: g.rowIndex, date: date, session: session, count: parseInt(count), note: note, staffCount: staffCount,
           expectDate: g.date, expectSession: g.session
@@ -1781,7 +1803,7 @@ function toggleRole() {
           if (r && r.success) { showToast('已刪除紀錄'); loadGatherings(); }
           else { showToast((r && r.error) || '刪除失敗'); }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message || e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .deleteGatheringRecord({ rowIndex: g.rowIndex, expectDate: g.date, expectSession: g.session }, adminToken);
     }
 
@@ -1821,7 +1843,7 @@ function toggleRole() {
             if (activeTab === 'dashboard') loadDashboard();
           } else { showToast((r && r.error) || '登入失敗'); renderNav(); }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + ((e && e.message) || e)); renderNav(); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); renderNav(); })
         .verifyAdminPassword(pwd);
     }
 
@@ -2075,7 +2097,7 @@ function toggleRole() {
           }
           dashboardError = null; dashboardData = d; renderDashboardTab(document.getElementById('mainContent'));
         })
-        .withFailureHandler(function(e) { clearTimeout(timer); hideLoading(); showToast('錯誤: ' + e.message); document.getElementById('mainContent').innerHTML = '<div style="padding:20px;color:#C00">載入失敗: ' + esc(e.message) + '</div>'; })
+        .withFailureHandler(function(e) { clearTimeout(timer); hideLoading(); showToast(errMsg_(e)); document.getElementById('mainContent').innerHTML = '<div style="padding:20px;color:#C00">' + esc(errMsg_(e, '資料沒有載入')) + '</div>'; })
         .getDashboardStats(adminToken);
     }
 
@@ -2375,7 +2397,7 @@ function toggleRole() {
             _mergeSugIdx++;
             _renderMergeSheet();
           })
-          .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+          .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
           .confirmMerge([s.newName, s.candidate.name], s.candidate.name, null, null,
                         { force: false });
       } else {
@@ -2423,8 +2445,8 @@ function toggleRole() {
           })
           .withFailureHandler(function(e) {
             hideLoading();
-            showToast('載入失敗: ' + e.message);
-            el.innerHTML = '<div style="padding:20px;color:#C00;font-size:13px">載入失敗: ' + esc(e.message) + '</div>';
+            showToast(errMsg_(e));
+            el.innerHTML = '<div style="padding:20px;color:#C00;font-size:13px">' + esc(errMsg_(e, '資料沒有載入')) + '</div>';
           })
           .getDuplicateGroups(force);
         return;
@@ -2655,7 +2677,7 @@ function toggleRole() {
               advance();
               renderDedupeTab(document.getElementById('mainContent'));
             })
-            .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+            .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
             .confirmMerge(selectedNames, canon, g.groupId, preferredFields, { force: !!force });
         };
         runDedupeMerge(false);
@@ -2669,7 +2691,7 @@ function toggleRole() {
             advance();
             renderDedupeTab(document.getElementById('mainContent'));
           })
-          .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + e.message); })
+          .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
           .decideDuplicateGroup(g.groupId, 'not_same', '');
 
       } else if (decision === 'skip') {
@@ -2692,7 +2714,7 @@ function toggleRole() {
     // === Photo Tab ===
     function renderPhotoTab(el) {
       if (!isAdmin) {
-        el.innerHTML = '<div class="main"><div class="card" style="text-align:center;padding:32px;color:#9A9690">請先登入 Admin 使用此功能</div></div>';
+        el.innerHTML = '<div class="main"><div class="card" style="text-align:center;padding:32px;color:#6E6A64">請先登入 Admin 使用此功能</div></div>';
         return;
       }
       const div = document.createElement('div');
@@ -2715,7 +2737,7 @@ function toggleRole() {
     function _photoIdleHTML() {
       return '<div class="card">'
         + '<div style="font-size:16px;font-weight:700;margin-bottom:8px">上傳 Zoom 截圖</div>'
-        + '<div style="font-size:13px;color:#9A9690;margin-bottom:16px">上傳聚會的大合照截圖，AI 自動辨識每位開鏡頭的家人，配對到 Hope Nation 記錄</div>'
+        + '<div style="font-size:13px;color:#6E6A64;margin-bottom:16px">上傳聚會的大合照截圖，AI 自動辨識每位開鏡頭的家人，配對到 Hope Nation 記錄</div>'
         + '<label style="display:block;border:2px dashed #D4A82E;border-radius:12px;padding:32px 16px;text-align:center;cursor:pointer;background:#FDF6E0">'
         + '<div style="margin-bottom:8px;color:#D4A82E">' + lucide('camera', 28) + '</div>'
         + '<div style="font-size:14px;color:#D4A82E;font-weight:700">點此選擇截圖</div>'
@@ -2730,7 +2752,7 @@ function toggleRole() {
       return '<div class="card" style="text-align:center;padding:32px">'
         + '<div style="margin-bottom:12px;color:#2E7D32">' + lucide('check-circle', 32) + '</div>'
         + '<div style="font-size:16px;font-weight:700;margin-bottom:8px">完成！</div>'
-        + '<div style="font-size:13px;color:#9A9690;margin-bottom:20px">照片已寫入 Hope Nation</div>'
+        + '<div style="font-size:13px;color:#6E6A64;margin-bottom:20px">照片已寫入 Hope Nation</div>'
         + '<button onclick="photoReset()" style="padding:12px 24px;background:#1D292E;border:none;border-radius:10px;font-size:14px;font-weight:700;color:#FFCC32;cursor:pointer">再上傳一張</button>'
         + '</div>';
     }
@@ -2835,7 +2857,7 @@ function toggleRole() {
         + '<div style="display:flex;gap:12px;font-size:13px;flex-wrap:wrap">'
         + '<span>有視訊：<b>' + photoMatches.length + '</b></span>'
         + '<span style="color:#2D7D2D">已配對：<b>' + matched + '</b></span>'
-        + (hasPhoto > 0 ? '<span style="color:#9A9690">已有照片：<b>' + hasPhoto + '</b></span>' : '')
+        + (hasPhoto > 0 ? '<span style="color:#6E6A64">已有照片：<b>' + hasPhoto + '</b></span>' : '')
         + (needManual > 0 ? '<span style="color:#C47C00">需手動：<b>' + needManual + '</b></span>' : '')
         + '</div></div>';
       html += '<div style="display:flex;gap:8px;margin-bottom:12px">';
@@ -2864,7 +2886,7 @@ function toggleRole() {
         html += '<div style="flex:1;min-width:0">';
         html += '<div style="font-size:13px;font-weight:700;color:#1E1E1E;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.cleanName || m.displayName) + '</div>';
         if (isHasPhoto) {
-          html += '<div style="font-size:12px;color:#9A9690">已有照片，略過</div>';
+          html += '<div style="font-size:12px;color:#6E6A64">已有照片，略過</div>';
           if (m.matchedPerson) html += '<div style="font-size:11px;color:#BBB">' + esc(m.matchedPerson.name) + '</div>';
         } else if (isMatched) {
           html += '<div style="font-size:12px;color:#2D7D2D">&#8594; ' + esc(m.matchedPerson.name) + ' <span style="color:#AAA;font-size:11px">(' + m.matchScore + '%)</span></div>';
@@ -2878,11 +2900,11 @@ function toggleRole() {
               }).join('')
             + '</select>';
           if (m.matchStatus === 'device_name') html += '<div style="font-size:11px;color:#C47C00;margin-top:3px">疑似裝置名稱</div>';
-          if (manualSel && manualSel.hasPhoto) html += '<div style="font-size:11px;color:#9A9690;margin-top:3px">此人已有照片</div>';
+          if (manualSel && manualSel.hasPhoto) html += '<div style="font-size:11px;color:#6E6A64;margin-top:3px">此人已有照片</div>';
         }
         html += '</div></div>';
       });
-      html += '</div><div style="text-align:center;margin-top:16px"><button onclick="photoReset()" style="padding:10px 20px;background:none;border:1.5px solid #E5E2DA;border-radius:8px;font-size:13px;color:#9A9690;cursor:pointer">重新上傳</button></div>';
+      html += '</div><div style="text-align:center;margin-top:16px"><button onclick="photoReset()" style="padding:10px 20px;background:none;border:1.5px solid #E5E2DA;border-radius:8px;font-size:13px;color:#6E6A64;cursor:pointer">重新上傳</button></div>';
       return html;
     }
 
@@ -3261,6 +3283,7 @@ function toggleRole() {
         });
         h += '<a class="my-pb-link" style="margin-left:0;padding-left:0" href="' + myPlaybookHref_() + '">看我的手冊' + lucide('chevron-right', 14) + '</a></div>';
       }
+      if (!period.published) h += '<div id="sfSave" class="sf-save' + (schedSaveState === 'error' ? ' err' : '') + '">' + _schedSaveText_() + '</div>';
       h += '</div>';
       if (schedShowHelp) h += renderSchedHelp();
       if (period.published) h += '<div style="font-size:12px;color:var(--muted);margin:-4px 0 10px">已發布：點場次會送出「申請調整」，管理者會再跟你確認。</div>';
@@ -3415,7 +3438,7 @@ function toggleRole() {
         })
         .withFailureHandler(function(e) {
           schedStaffLoading = false;
-          showToast('載入名單失敗: ' + (e.message||e));
+          showToast(errMsg_(e));
           renderScheduleTab(document.getElementById('mainContent'));
         })
         .getStaffList(adminToken);
@@ -3435,7 +3458,7 @@ function toggleRole() {
             showToast('新增失敗: ' + (d&&d.error||'未知錯誤'));
           }
         })
-        .withFailureHandler(function(e) { showToast('新增失敗: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { showToast(errMsg_(e)); })
         .addStaffMember(name, '', adminToken);
     }
 
@@ -3446,7 +3469,7 @@ function toggleRole() {
           if (d && d.success) schedLoadStaff();
           else showToast('操作失敗');
         })
-        .withFailureHandler(function(e) { showToast('操作失敗: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { showToast(errMsg_(e)); })
         .setStaffStatus(rowIndex, newStatus, adminToken);
     }
 
@@ -3468,7 +3491,7 @@ function toggleRole() {
             showToast('刪除失敗: ' + (d&&d.error||'未知錯誤'));
           }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('刪除失敗: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .deleteStaffMember(rowIndex, adminToken);
     }
 
@@ -3493,7 +3516,7 @@ function toggleRole() {
           if (!r || !r.success) { showToast((r && r.error) || '設定場次失敗'); schedLoadStaff(); }
           else showToast(session ? '已設為 ' + session : '已清除場次');
         })
-        .withFailureHandler(function(e) { showToast('設定失敗: ' + (e.message||e)); schedLoadStaff(); })
+        .withFailureHandler(function(e) { showToast(errMsg_(e)); schedLoadStaff(); })
         .setStaffHomeSession(rowIndex, session, adminToken);
     }
 
@@ -3599,7 +3622,7 @@ function toggleRole() {
         .withFailureHandler(function(e) {
           schedLoading = false;
           renderScheduleTab(document.getElementById('mainContent'));
-          showToast('載入失敗: ' + (e.message||e));
+          showToast(errMsg_(e));
         })
         .getScheduleViewForUser(schedPersonRow, schedPeriodId, schedStaffId);
     }
@@ -3616,7 +3639,7 @@ function toggleRole() {
         .withFailureHandler(function(e) {
           schedRosterLoading = false; schedRosterData = { roster: {}, slots: [] };
           renderScheduleTab(document.getElementById('mainContent'));
-          showToast('載入失敗: ' + (e.message||e));
+          showToast(errMsg_(e));
         })
         .getPublicRoster(schedPeriodId);
     }
@@ -3653,11 +3676,14 @@ function toggleRole() {
         const d = date.split('-');
         const wd = '日一二三四五六'.charAt(new Date(date + 'T00:00:00').getDay());
         const multi = byDate[date].length > 1;
-        h += '<div class="sf-wk' + (past ? ' past' : '') + '" style="align-items:start"><div class="sf-d">' + parseInt(d[1], 10) + '/' + parseInt(d[2], 10) + '<small>週' + wd + '</small>' + (date === nextDate ? '<span class="sf-next">下一次</span>' : '') + '</div><div style="display:flex;flex-direction:column;gap:8px;min-width:0">';
+        // 服事總人數（同一人多角色只算一次）：管理者截圖前一眼掌握人力
+        const headCount = function(sess) { return new Set((roster[date + '|' + sess] || []).map(function(p) { return String(p.name).trim(); })).size; };
+        const dayTotal = byDate[date].reduce(function(a, sess) { return a + headCount(sess); }, 0);
+        h += '<div class="sf-wk' + (past ? ' past' : '') + '" style="align-items:start"><div class="sf-d">' + parseInt(d[1], 10) + '/' + parseInt(d[2], 10) + '<small>週' + wd + '</small>' + (!multi && dayTotal ? '<span class="sf-count">' + dayTotal + ' 位</span>' : '') + (date === nextDate ? '<span class="sf-next">下一次</span>' : '') + '</div><div style="display:flex;flex-direction:column;gap:8px;min-width:0">';
         byDate[date].forEach(function(sess) {
           const people = roster[date + '|' + sess] || [];
           h += '<div style="font-size:13px;line-height:1.7;min-width:0">';
-          if (multi) h += '<div style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + '</div>';
+          if (multi) h += '<div style="font-size:12px;font-weight:700;color:var(--muted)">' + esc(sessTime(sess)) + (people.length ? ' · ' + headCount(sess) + ' 位' : '') + '</div>';
           if (!people.length) { h += '<span style="color:var(--muted)">還沒有人</span></div>'; return; }
           const rows = [];
           people.filter(function(p) { return p.role !== 'Host'; }).forEach(function(p) { _splitRoles_(p.role).forEach(function(r) { rows.push({ name: p.name, role: r }); }); });
@@ -3874,7 +3900,7 @@ function toggleRole() {
         schedSubmitState = 'sending'; rerender();
         google.script.run
           .withSuccessHandler(function() { finish(); })
-          .withFailureHandler(function(e) { schedSubmitState = ''; rerender(); showToast('送出失敗: ' + (e.message||e)); })
+          .withFailureHandler(function(e) { schedSubmitState = ''; rerender(); showToast(errMsg_(e)); })
           .batchSubmitScheduleEntries(batch, null);
       } else {
         finish();
@@ -3893,7 +3919,7 @@ function toggleRole() {
           else if (schedHandleStale_(r)) showToast('請重新選擇你的名字');
           else showToast((r && r.error) || '送出失敗，請重試');
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         .submitUnavailableAll(period.periodId, schedPersonRow, null, schedStaffId);
     }
 
@@ -3902,6 +3928,7 @@ function toggleRole() {
       const key = date + '|' + session;
       schedPending[key] = { periodId: period.periodId, personRowIndex: schedPersonRow, staffId: schedStaffId, date: date, session: session, status: status || 'available', roles: roles || [], note: '' };
       clearTimeout(schedBatchTimer);
+      _schedSaveShow_('saving');
       schedBatchTimer = setTimeout(function() {
         const batch = Object.values(schedPending); schedPending = {};
         if (!batch.length) return;
@@ -3909,10 +3936,11 @@ function toggleRole() {
         google.script.run
           .withSuccessHandler(function(r) {
             schedRosterData = null; // 自己改了意願 → 失效「一起服事」名冊快取，下次開該頁重抓
-            if (schedHandleStale_(r)) { showToast('名單有更動，請重新選一次名字再填'); return; }
-            if (r && !r.success) showToast('排班儲存失敗: ' + (r.error || '請重試'));
+            if (schedHandleStale_(r)) { _schedSaveShow_('error'); showToast('名單有更動，請重新選一次名字再填'); return; }
+            if (r && !r.success) { _schedSaveShow_('error'); showToast('剛剛點的沒存到：' + (r.error || '請再點一次')); return; }
+            if (!Object.keys(schedPending).length) _schedSaveShow_('saved');
           })
-          .withFailureHandler(function(e) { showToast('排班儲存失敗: ' + (e.message||e)); })
+          .withFailureHandler(function(e) { _schedSaveShow_('error'); showToast(errMsg_(e, '剛剛點的場次還沒存到')); })
           .batchSubmitScheduleEntries(batch, null);
       }, 500);
     }
@@ -3935,7 +3963,7 @@ function toggleRole() {
           if (r && !r.success) { showToast('送出失敗: ' + (r.error || '請重試')); return; }
           showToast('已送出調整申請，管理者會再跟你確認');
         })
-        .withFailureHandler(function(e) { showToast('送出失敗: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { showToast(errMsg_(e)); })
         .submitScheduleEntry({ periodId: period.periodId, personRowIndex: schedPersonRow, staffId: schedStaffId, date: date, session: session, status: 'change_requested', roles: cur.roles || [], note: trimmed }, null);
     }
 
@@ -3966,7 +3994,7 @@ function toggleRole() {
           schedOverviewLoading = false;
           schedOverviewData = null;
           renderScheduleTab(document.getElementById('mainContent'));
-          showToast('載入總覽失敗: ' + (e && e.message ? e.message : '未知錯誤'));
+          showToast(errMsg_(e));
         })
         .getAdminOverviewAll(schedPeriodId);
     }
@@ -4038,7 +4066,7 @@ function toggleRole() {
             schedOverviewData = null; schedUnfilledData = null; schedLoadOverview();
           } else { showToast((r && r.error) || '操作失敗'); }
         })
-        .withFailureHandler(function(e) { hideLoading(); showToast('錯誤: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); })
         [fn](period.periodId, adminToken);
     }
 
@@ -4581,7 +4609,7 @@ function toggleRole() {
           if (r && r.success) linkCopy_(r.url, '已複製夥伴專用連結');
           else showToast((r && r.error) || '取得連結失敗');
         })
-        .withFailureHandler(function(e) { showToast('錯誤: ' + (e.message||e)); })
+        .withFailureHandler(function(e) { showToast(errMsg_(e)); })
         .getStaffAccessInfo(adminToken);
     }
 
@@ -5025,7 +5053,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·e8433a';
+      var VERSION = '2026-11-30·2d1249';
       var applying = false;
 
       function showUpdatedToast(ver) {
