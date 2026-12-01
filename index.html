@@ -559,6 +559,9 @@
             settled();
             // 後端金鑰閘門擋下 → 顯示引導頁（函式宣告在下方，呼叫時已存在）
             if (res && res.needKey && typeof showKeyGate === 'function') showKeyGate();
+            // Admin token 失效（逾時或後端遺失）→ 不要繼續顯示已登入，請對方重新登入
+            if (res && res.success === false && /未授權/.test(String(res.error || '')) &&
+                name !== 'verifyAdminPassword' && typeof window.__hnAdminExpired === 'function') window.__hnAdminExpired();
             return res;
           }, function (err) { settled(); throw err; });
       }
@@ -1841,11 +1844,27 @@ function toggleRole() {
             renderNav();
             showToast('Admin 重新登入成功');
             if (activeTab === 'dashboard') loadDashboard();
+            if (activeTab === 'schedule' && typeof schedLoadStaff === 'function') schedLoadStaff();
           } else { showToast((r && r.error) || '登入失敗'); renderNav(); }
         })
         .withFailureHandler(function(e) { hideLoading(); showToast(errMsg_(e)); renderNav(); })
         .verifyAdminPassword(pwd);
     }
+
+    // Admin 登入失效時由 callBackend 呼叫；同一次失效只問一次（總覽每 20 秒輪詢，不要連跳）
+    let _adminExpiredAsking = false;
+    window.__hnAdminExpired = function () {
+      if (_adminExpiredAsking || !adminToken) return;
+      _adminExpiredAsking = true;
+      adminToken = ''; isAdmin = false;
+      try { sessionStorage.removeItem('adminToken'); } catch (e) {}
+      schedStopOverviewPoll();
+      setTimeout(function () {
+        const again = confirm('Admin 登入已過期，剛剛的動作沒有完成。\n要現在重新登入嗎？');
+        _adminExpiredAsking = false;
+        if (again) adminRelogin_(); else { renderNav(); showToast('已登出 Admin，可從頁尾重新登入'); }
+      }, 0);
+    };
 
     function renderDashboardTab(el) {
       if (dashboardError) { renderDashboardError_(el); return; }
@@ -5053,7 +5072,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-11-30·2d1249';
+      var VERSION = '2026-12-01·f2b83e';
       var applying = false;
 
       function showUpdatedToast(ver) {
