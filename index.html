@@ -438,7 +438,7 @@
     .adm-strip button.on { background:var(--teal); border-color:var(--teal); color:#FFF; }
     .adm-strip button.on span { color:#EDE0D4; }
     .adm-mcard { margin-bottom:10px; }
-    .adm-mcard .adm-roles { padding:0 16px 12px; grid-template-columns:44px 1fr; }
+    .adm-mcard .adm-roles { padding:0 16px 12px; grid-template-columns:max-content 1fr; }
     .adm-tbl-wrap { display:none; }
     .adm-m-wrap { display:block; }
     @media (min-width: 700px) {
@@ -4125,6 +4125,8 @@ function toggleRole() {
       const period = d.period;
       const roles = ((period && period.openableRoles && period.openableRoles.length) ? period.openableRoles : ['IT', 'Rally', '主持'])
         .slice().sort(function(a, b) { return _schedRoleRank_(a) - _schedRoleRank_(b); });
+      // 總表欄位與缺人判斷：Manager 不在 openableRoles（只能管理者指派），但每一場都要有（James 12/02），固定放第一欄
+      const tblRoles = roles.indexOf('Manager') >= 0 ? roles : ['Manager'].concat(roles);
       const today = localDateStr();
       const grid = d.grid || {};
       const assignedCount = {};
@@ -4150,10 +4152,10 @@ function toggleRole() {
           }
         });
         return { date: sl.date, session: sl.session, byRole: byRole, rolePeople: rolePeople, pool: pool, reqs: reqs,
-                 missing: roles.filter(function(r) { return !byRole[r]; }), future: sl.date >= today };
+                 missing: tblRoles.filter(function(r) { return !byRole[r]; }), future: sl.date >= today };
       });
       const unfilled = ((schedUnfilledData && schedUnfilledData.unfilled) || []).filter(function(u) { return ignoreFocus || schedFocusHome_(u.homeSession || '未分場'); });
-      return { period: period, roles: roles, slots: slots, assignedCount: assignedCount, filledN: Object.keys(filled).length, unfilled: unfilled };
+      return { period: period, roles: roles, tblRoles: tblRoles, slots: slots, assignedCount: assignedCount, filledN: Object.keys(filled).length, unfilled: unfilled };
     }
     function _schedSlotLabel_(date, session) {
       const d = String(date).split('-');
@@ -4270,7 +4272,7 @@ function toggleRole() {
       const encRoles = _qaJ_(M.roles);
       const namesOf = function(x) {
         let a = [];
-        M.roles.forEach(function(r) { (x.rolePeople[r] || []).forEach(function(p) { a.push(p.name); }); });
+        M.tblRoles.forEach(function(r) { (x.rolePeople[r] || []).forEach(function(p) { a.push(p.name); }); });
         x.pool.forEach(function(c) { a.push(c.name); });
         x.reqs.forEach(function(c) { a.push(c.name); });
         return a;
@@ -4309,16 +4311,16 @@ function toggleRole() {
       // 桌機／平板：表格
       let h = '';
       h += '<div class="adm-tbl-wrap"><table class="adm-tbl"><colgroup><col style="width:64px"><col style="width:70px">';
-      M.roles.forEach(function() { h += '<col style="width:' + Math.floor(48 / M.roles.length) + '%">'; });
+      M.tblRoles.forEach(function() { h += '<col style="width:' + Math.floor(56 / M.tblRoles.length) + '%">'; });
       h += '<col></colgroup><thead><tr><th>日期</th><th>場次</th>';
-      M.roles.forEach(function(r) { h += '<th>' + esc(r) + '</th>'; });
+      M.tblRoles.forEach(function(r) { h += '<th>' + esc(r) + '</th>'; });
       h += '<th>Host（接待）</th></tr></thead><tbody>';
       let last = '';
       rows.forEach(function(x) {
         const first = x.date !== last; last = x.date;
         h += '<tr class="' + (first ? 'day1' : '') + (x.future ? '' : ' past') + '"><td class="d">' + (first ? md(x.date) + ' <span style="font-weight:400;color:var(--muted)">' + wd(x.date) + '</span>' : '') + '</td>';
         h += '<td class="s">' + esc(sessTime(x.session) || x.session) + (x.reqs.length ? '<div style="margin-top:6px">' + flagCell(x) + '</div>' : '') + '</td>';
-        M.roles.forEach(function(r) { h += '<td>' + roleCell(x, r) + '</td>'; });
+        M.tblRoles.forEach(function(r) { h += '<td>' + roleCell(x, r) + '</td>'; });
         h += '<td>' + hostCell(x) + '</td></tr>';
       });
       h += '</tbody></table></div>';
@@ -4342,7 +4344,7 @@ function toggleRole() {
       }
       mrows.forEach(function(x) {
         h += '<div class="adm-card adm-mcard"' + (x.future ? '' : ' style="opacity:.6"') + '><div class="adm-sect" style="padding-bottom:8px"><b style="font-size:14px">' + esc(_schedSlotLabel_(x.date, x.session)) + '</b><span style="margin-left:auto">' + flagCell(x) + '</span></div><dl class="adm-roles">';
-        M.roles.forEach(function(r) { h += '<dt>' + esc(r) + '</dt><dd>' + roleCell(x, r) + '</dd>'; });
+        M.tblRoles.forEach(function(r) { h += '<dt>' + esc(r) + '</dt><dd>' + roleCell(x, r) + '</dd>'; });
         h += '<dt>Host</dt><dd>' + hostCell(x) + '</dd></dl></div>';
       });
       h += '</div>';
@@ -5072,7 +5074,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-01·f2b83e';
+      var VERSION = '2026-12-02·093fea';
       var applying = false;
 
       function showUpdatedToast(ver) {
