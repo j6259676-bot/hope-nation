@@ -426,6 +426,8 @@
     .adm-nm.req { box-shadow:inset 0 0 0 1.5px #C8956A; }
     .adm-miss { display:inline-flex; align-items:center; gap:4px; border:1.5px dashed #B5562F; background:#F8E7DD; color:#B5562F; border-radius:7px; padding:2px 8px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; }
     .adm-miss svg { width:13px; height:13px; }
+    .adm-add { display:inline-flex; align-items:center; gap:4px; border:1.5px dashed #9AA6AC; background:transparent; color:#3C5464; border-radius:7px; padding:2px 8px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; vertical-align:middle; }
+    .adm-add svg { width:13px; height:13px; }
     .adm-flag { display:inline-flex; align-items:center; gap:4px; border:none; background:#EDE0D4; color:#8A5A33; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; margin:0 4px 4px 0; }
     .adm-flag svg { width:13px; height:13px; }
     .adm-strip { display:flex; gap:6px; overflow-x:auto; margin:0 0 12px; padding:0 0 4px; scrollbar-width:none; }
@@ -3445,7 +3447,7 @@ function toggleRole() {
       return h;
     }
 
-    function schedLoadStaff() {
+    function schedLoadStaff(after) {
       if (!adminToken) return;
       schedStaffLoading = true;
       renderScheduleTab(document.getElementById('mainContent'));
@@ -3454,6 +3456,7 @@ function toggleRole() {
           schedStaffLoading = false;
           schedStaffList = d && d.success ? d.staff : [];
           renderScheduleTab(document.getElementById('mainContent'));
+          if (typeof after === 'function') after();
         })
         .withFailureHandler(function(e) {
           schedStaffLoading = false;
@@ -4299,9 +4302,14 @@ function toggleRole() {
         if (!x.future) return '<span style="color:var(--muted)">—</span>';
         return '<button class="adm-miss" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">' + lucide('plus') + '指派</button>';
       };
+      // 每一場（未來的）都可加人：名單裡有、但這場沒排的夥伴（角色排滿了也能加；12/05 James）
+      const addBtn = function(x) {
+        if (!x.future) return '';
+        return '<button class="adm-add" title="把名單裡、這場沒排的夥伴加進來" onclick="schedOpenAddPerson(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">' + lucide('user-plus') + '加人</button>';
+      };
       const hostCell = function(x) {
-        if (!x.pool.length) return '<span style="color:var(--muted);font-size:12px">還沒有人</span>';
-        return x.pool.map(function(c) { return assignBtn(x, { row: c.personRowIndex, name: c.name, adminRole: '' }, ' host'); }).join('');
+        if (!x.pool.length) return (x.future ? '' : '<span style="color:var(--muted);font-size:12px">還沒有人</span>') + addBtn(x);
+        return x.pool.map(function(c) { return assignBtn(x, { row: c.personRowIndex, name: c.name, adminRole: '' }, ' host'); }).join('') + addBtn(x);
       };
       const flagCell = function(x) {
         return x.reqs.map(function(c) {
@@ -4795,7 +4803,7 @@ function toggleRole() {
     // Manager 直接加人：選一位沒在這場服事的夥伴 → 開指派 sheet 排進來（後端 adminAssignRole 自動新增/覆蓋）
     function schedOpenAddPerson(date, session) {
       if (!adminToken) { showToast('請先登入 Admin'); return; }
-      if (!schedStaffList) { schedLoadStaff(); showToast('名單載入中，請再點一次「加入夥伴」'); return; }
+      if (!schedStaffList) { showToast('名單載入中…'); schedLoadStaff(function() { if (schedStaffList) schedOpenAddPerson(date, session); }); return; }
       const period = schedOverviewData && schedOverviewData.period;
       const roles = (period && period.openableRoles) ? period.openableRoles : ['IT','Rally','主持'];
       const key = date + '|' + session;
@@ -5002,6 +5010,13 @@ function toggleRole() {
       if (existsLocal) {
         // 樂觀更新：就地改該格，不整頁重載，可連續快速指派（#3）
         schedApplyLocalCell_(date, session, rowIndex, { adminRole: joined, status: joined ? 'assigned' : 'available' });
+      } else if (schedOverviewData.grid) {
+        // 新加入這場的人：先在本機放一格讓名字立刻出現，後端成功後重抓會換成正式資料（12/05）
+        const st = (schedStaffList || []).find(function(s){ return s.rowIndex === rowIndex; });
+        if (st) {
+          (schedOverviewData.grid[key] = schedOverviewData.grid[key] || []).push({ personRowIndex: rowIndex, name: st.name, homeSession: st.homeSession || '', status: joined ? 'assigned' : 'available', adminRole: joined, roles: [], note: '' });
+          schedApplyLocalCell_(date, session, rowIndex, {}); // 重算這場人數
+        }
       }
       schedRosterData = null; // 失效「一起服事」名冊快取，下次開該頁重新抓（角色/移除即時反映）
       schedLastLocalEditTs = Date.now(); schedOverviewSig = ''; // 標記剛編輯，並讓下次 poll 必定套用最新
@@ -5074,7 +5089,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-02·093fea';
+      var VERSION = '2026-12-05·c5810b';
       var applying = false;
 
       function showUpdatedToast(ver) {
