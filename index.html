@@ -4235,7 +4235,7 @@ function toggleRole() {
           h += '<span style="margin-left:auto;font-size:12px;color:var(--muted)">Host ' + x.pool.length + ' 位</span></div><dl class="adm-roles">';
           M.roles.forEach(function(r) {
             const n = x.byRole[r];
-            h += '<dt>' + esc(r) + '</dt>' + (n ? '<dd>' + esc(n.join('、')) + '</dd>' : '<dd class="miss" style="cursor:pointer" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">還沒排</dd>');
+            h += '<dt>' + esc(r) + '</dt>' + (n ? '<dd>' + esc(n.join('、')) + '</dd>' : '<dd class="miss" style="cursor:pointer" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + _qaJ_(r) + ')">還沒排</dd>');
           });
           h += '</dl></div>';
         });
@@ -4300,7 +4300,7 @@ function toggleRole() {
         const ps = x.rolePeople[r] || [];
         if (ps.length) return ps.map(function(p) { return assignBtn(x, p); }).join('');
         if (!x.future) return '<span style="color:var(--muted)">—</span>';
-        return '<button class="adm-miss" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ')">' + lucide('plus') + '指派</button>';
+        return '<button class="adm-miss" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + _qaJ_(r) + ')">' + lucide('plus') + '指派</button>';
       };
       // 每一場（未來的）都可加人：名單裡有、但這場沒排的夥伴（角色排滿了也能加；12/05 James）
       const addBtn = function(x) {
@@ -4361,11 +4361,21 @@ function toggleRole() {
     }
 
     // 挑人彈窗：列出勾了這場、還沒排角色的人，這期排最少次的在最上面；點名字 → 既有的角色指派
-    function schedOpenSlotPool(date, session) {
+    // wantRole：從哪個角色的空位點進來（可空）→ 指派彈窗先幫忙選好
+    function schedOpenSlotPool(date, session, wantRole) {
       if (!adminToken) { showToast('請先登入 Admin'); return; }
       const M = _schedAdminModel_(true); // 挑人不受場次篩選影響
       const x = M.slots.filter(function(s) { return s.date === date && s.session === session; })[0];
       if (!x) return;
+      if (!wantRole && x.missing.length === 1) wantRole = x.missing[0];
+      // 這場已經有角色的人也列出來，可以再加一個角色（12/16 James：一人可負責多個角色）；申請調整中的不列
+      const busy = [], busySeen = {};
+      M.tblRoles.forEach(function(r) {
+        (x.rolePeople[r] || []).forEach(function(p) {
+          if (p.req || busySeen[p.row] || (wantRole && _splitRoles_(p.adminRole).indexOf(wantRole) >= 0)) return;
+          busySeen[p.row] = 1; busy.push(p);
+        });
+      });
       let modal = document.getElementById('schedSlotPoolModal');
       if (!modal) {
         modal = document.createElement('div');
@@ -4379,7 +4389,7 @@ function toggleRole() {
       });
       let h = '<div style="background:#FDFCF9;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;box-sizing:border-box;max-height:80vh;display:flex;flex-direction:column">';
       h += '<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px;flex-shrink:0"></div>';
-      h += '<div style="font-size:15px;font-weight:700">' + esc(_schedSlotLabel_(date, session)) + (x.missing.length ? ' 缺 ' + esc(x.missing.join('、')) : '') + '</div>';
+      h += '<div style="font-size:15px;font-weight:700">' + esc(_schedSlotLabel_(date, session)) + (wantRole ? ' 找人擔任 ' + esc(wantRole) : x.missing.length ? ' 缺 ' + esc(x.missing.join('、')) : '') + '</div>';
       h += '<div style="font-size:13px;color:var(--muted);margin:2px 0 12px">勾了這場的人，這期排最少次的在最上面</div>';
       h += '<div style="overflow-y:auto;flex:1;min-height:60px">';
       if (!pool.length) h += '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">還沒有人勾這場，可以從下面加入其他夥伴</div>';
@@ -4390,6 +4400,14 @@ function toggleRole() {
         h += '<span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(c.name) + '</span>' + tags;
         h += '<span style="margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;flex-shrink:0">這期排 ' + n + ' 次</span></button>';
       });
+      if (busy.length) {
+        h += '<div style="font-size:13px;color:var(--muted);margin:16px 0 8px">這場已經有角色的人，也可以再加一個角色</div>';
+        busy.forEach(function(p) {
+          h += '<button data-pool-row="' + p.row + '" data-pool-name="' + esc(p.name) + '" data-pool-cur="' + esc(p.adminRole) + '" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:11px 10px;border:none;border-bottom:1px solid var(--border);background:#FFF;cursor:pointer;font-size:14px">';
+          h += '<span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(p.name) + '</span>';
+          h += '<span style="margin-left:auto;font-size:12px;color:var(--muted);flex-shrink:0">現在是 ' + esc(_splitRoles_(p.adminRole).join('、')) + '</span></button>';
+        });
+      }
       h += '</div>';
       h += '<button id="schedSlotPoolOther" class="adm-btn" style="margin-top:12px;justify-content:center;width:100%;padding:11px">' + lucide('user-plus') + '加入其他夥伴（沒勾這場的人）</button>';
       h += '</div>';
@@ -4397,10 +4415,10 @@ function toggleRole() {
       modal.querySelectorAll('button[data-pool-row]').forEach(function(b) {
         b.onclick = function() {
           modal.style.display = 'none';
-          schedOpenAssign(parseInt(b.getAttribute('data-pool-row'), 10), b.getAttribute('data-pool-name'), date, session, M.roles, '');
+          schedOpenAssign(parseInt(b.getAttribute('data-pool-row'), 10), b.getAttribute('data-pool-name'), date, session, M.roles, b.getAttribute('data-pool-cur') || '', wantRole);
         };
       });
-      document.getElementById('schedSlotPoolOther').onclick = function() { modal.style.display = 'none'; schedOpenAddPerson(date, session); };
+      document.getElementById('schedSlotPoolOther').onclick = function() { modal.style.display = 'none'; schedOpenAddPerson(date, session, wantRole); };
       modal.style.display = 'flex';
     }
 
@@ -4801,9 +4819,9 @@ function toggleRole() {
     }
 
     // Manager 直接加人：選一位沒在這場服事的夥伴 → 開指派 sheet 排進來（後端 adminAssignRole 自動新增/覆蓋）
-    function schedOpenAddPerson(date, session) {
+    function schedOpenAddPerson(date, session, wantRole) {
       if (!adminToken) { showToast('請先登入 Admin'); return; }
-      if (!schedStaffList) { showToast('名單載入中…'); schedLoadStaff(function() { if (schedStaffList) schedOpenAddPerson(date, session); }); return; }
+      if (!schedStaffList) { showToast('名單載入中…'); schedLoadStaff(function() { if (schedStaffList) schedOpenAddPerson(date, session, wantRole); }); return; }
       const period = schedOverviewData && schedOverviewData.period;
       const roles = (period && period.openableRoles) ? period.openableRoles : ['IT','Rally','主持'];
       const key = date + '|' + session;
@@ -4863,7 +4881,7 @@ function toggleRole() {
             const rowIndex = parseInt(b.getAttribute('data-row'), 10);
             const name = b.getAttribute('data-name');
             modal.style.display = 'none';
-            schedOpenAssign(rowIndex, name, date, session, roles, ''); // 空角色＝預設 Host，可改選特殊角色
+            schedOpenAssign(rowIndex, name, date, session, roles, '', wantRole); // 沒帶 wantRole＝預設 Host，可改選特殊角色
           };
         });
       };
@@ -4875,7 +4893,8 @@ function toggleRole() {
     }
 
     // currentStr：此人此場目前已指派的角色（'IT·Rally'，可空）→ 多選 toggle，一人可同時多角色
-    function schedOpenAssign(rowIndex, name, date, session, roles, currentStr) {
+    // preRole：從某角色的空位進來時，在原有角色之外先幫忙選好（還是要按「儲存指派」才算）
+    function schedOpenAssign(rowIndex, name, date, session, roles, currentStr, preRole) {
       let modal = document.getElementById('schedAssignModal');
       if (!modal) {
         modal = document.createElement('div');
@@ -4887,6 +4906,7 @@ function toggleRole() {
       // 本機選取狀態（最後按「儲存指派」才一次送出）
       const selected = {};
       _splitRoles_(currentStr).forEach(function(r){ selected[r] = true; });
+      if (preRole) selected[preRole] = true;
       if (!Object.keys(selected).length) selected['Host'] = true; // 無特殊角色＝預設 Host（接待）
 
       const dateLabel = date.replace(/^\d+-?(\d+)-(\d+)$/, function(_,m,d){return parseInt(m)+'/'+parseInt(d);});
@@ -5089,7 +5109,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-09·2d8d75';
+      var VERSION = '2026-12-16·788d95';
       var applying = false;
 
       function showUpdatedToast(ver) {
