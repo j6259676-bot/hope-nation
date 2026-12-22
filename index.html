@@ -294,6 +294,10 @@
       display: inline-block; font-size: 11px; font-weight: 700; color: var(--steel);
       background: #EEF2F4; border-radius: 6px; padding: 2px 8px; margin-bottom: 8px; align-self: flex-start;
     }
+    .link-until { font-size: 12px; font-weight: 700; color: var(--steel); margin-top: 6px; }
+    .link-card.expired { background: #FAFAF7; box-shadow: none; }
+    .link-card.expired .link-title { color: var(--muted); }
+    .links-expired-head { font-size: 14px; font-weight: 800; color: var(--teal); margin: 24px 2px 4px; }
     .link-title { font-size: 16px; font-weight: 800; color: var(--black); line-height: 1.35; }
     .link-desc { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 5px; }
     .link-actions { display: flex; gap: 8px; margin-top: 13px; }
@@ -657,6 +661,7 @@
     let linksData = null;       // getLinks 回傳的 links 陣列
     let linksLoaded = false;
     let linksLoading = false;
+    let linksForAdmin = false;  // 這份資料是不是用管理者身分讀的（含已下架）
     let linksGroup = 'share';   // 目前看哪一類：share 分享給家人／staff 服事工具
 
 
@@ -4554,28 +4559,31 @@ function toggleRole() {
       if (linksLoading) return;
       if (linksLoaded && !force) { if (activeTab === 'links') renderTab(); return; }
       linksLoading = true;
+      const asAdmin = isAdmin;
       google.script.run
         .withSuccessHandler(function(r) {
-          linksLoading = false; linksLoaded = true;
+          linksLoading = false; linksLoaded = true; linksForAdmin = asAdmin;
           linksData = (r && r.success && r.links) ? r.links : [];
           if (activeTab === 'links') renderTab();
         })
         .withFailureHandler(function(e) {
-          linksLoading = false; linksLoaded = true; linksData = [];
+          linksLoading = false; linksLoaded = true; linksForAdmin = asAdmin; linksData = [];
           if (activeTab === 'links') renderTab();
           showToast('連結載入失敗');
         })
-        .getLinks();
+        .getLinks(isAdmin ? adminToken : '');
     }
 
     function renderLinksTab(main) {
       main.replaceChildren();
+      // 登入管理者後要重讀一次，才拿得到已下架的連結
+      if (linksLoaded && isAdmin && !linksForAdmin) linksLoaded = false;
       if (!linksLoaded) {
         if (!linksLoading) loadLinks();
         main.insertAdjacentHTML('beforeend', '<div class="card" style="text-align:center;color:var(--muted);padding:30px">載入連結中⋯</div>');
         return;
       }
-      const links = linksData || [];
+      const links = (linksData || []).filter(function(l) { return isAdmin || !l.expired; });
       const share = links.filter(function(l) { return l.group === 'share'; });
       const staff = links.filter(function(l) { return l.group === 'staff'; });
       let h = '';
@@ -4618,7 +4626,7 @@ function toggleRole() {
         modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
         document.body.appendChild(modal);
       }
-      const v = l || { subcategory: '', title: '', url: '', description: '', shareText: '' };
+      const v = l || { subcategory: '', title: '', url: '', description: '', shareText: '', expiresAt: '' };
       modal.replaceChildren();
       modal.insertAdjacentHTML('beforeend', _buildLinkEditorHtml_(id, v, _existingSubcats_()));
       modal.style.display = 'flex';
@@ -4628,15 +4636,24 @@ function toggleRole() {
     function _renderLinksSection_(group, sub, items) {
       let h = '<div class="links-section">';
       h += '<div class="links-section-sub">' + esc(sub) + '</div>';
+      const live = items.filter(function(l) { return !l.expired; });
+      const expired = items.filter(function(l) { return l.expired; });
       if (!items.length && !isAdmin) {
         h += '<div class="card" style="color:var(--muted);font-size:13px">尚未有連結</div>';
-      } else if (items.length) {
+      } else if (live.length) {
         h += '<div class="links-grid">';
-        items.forEach(function(l) { h += _renderLinkCard_(l); });
+        live.forEach(function(l) { h += _renderLinkCard_(l); });
         h += '</div>';
       }
       if (isAdmin) {
         h += '<button class="link-add-btn" onclick="linkOpenEditor(null,\'' + group + '\')">' + lucide('plus') + '新增連結</button>';
+      }
+      if (isAdmin && expired.length) {
+        h += '<div class="links-expired-head">已下架</div>';
+        h += '<div class="links-section-sub">只有管理者看得到。要重新上架，按編輯改日期</div>';
+        h += '<div class="links-grid">';
+        expired.forEach(function(l) { h += _renderLinkCard_(l); });
+        h += '</div>';
       }
       h += '</div>';
       return h;
@@ -4645,7 +4662,7 @@ function toggleRole() {
     function _renderLinkCard_(l) {
       const safeId = esc(l.id);
       const url = esc(l.url);
-      let h = '<div class="link-card">';
+      let h = '<div class="link-card' + (l.expired ? ' expired' : '') + '">';
       if (isAdmin) {
         h += '<div class="link-admin">'
           + '<button onclick="linkOpenEditor(\'' + safeId + '\')" aria-label="編輯">' + lucide('edit') + '</button>'
@@ -4655,6 +4672,10 @@ function toggleRole() {
       if (l.subcategory) h += '<div class="link-chip">' + esc(l.subcategory) + '</div>';
       h += '<div class="link-title"' + (isAdmin ? ' style="padding-right:64px"' : '') + '>' + esc(l.title) + '</div>';
       if (l.description) h += '<div class="link-desc">' + esc(l.description) + '</div>';
+      if (isAdmin && l.expiresAt) {
+        h += '<div class="link-until">顯示到 ' + esc(l.expiresAt.replace(/-/g, '/')) + '</div>';
+      }
+      if (l.expired) return h + '</div>'; // 已下架的不給複製，避免誤傳給家人
       h += '<div class="link-actions">';
       if (l.group === 'share') {
         h += '<button class="link-btn primary" onclick="linkCopyShare(\'' + safeId + '\')">' + lucide('copy') + '複製分享</button>';
@@ -4730,6 +4751,8 @@ function toggleRole() {
       h += _linkField_('網址', '<input id="linkF_url" class="input" value="' + esc(v.url) + '" placeholder="https://" inputmode="url">');
       h += _linkField_('說明（服事夥伴看的，幫助理解這是什麼）', '<textarea id="linkF_desc" class="input" rows="2" style="resize:vertical">' + esc(v.description) + '</textarea>');
       h += _linkField_('複製分享內容（留空＝自動用 標題＋網址）', '<textarea id="linkF_share" class="input" rows="3" style="resize:vertical" placeholder="按「複製分享」時會複製這段文字給會友">' + esc(v.shareText) + '</textarea>');
+      h += _linkField_('下架日期（選填）', '<input id="linkF_expires" type="date" class="input" value="' + esc(v.expiresAt || '') + '">'
+        + '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-top:6px">顯示到這一天，隔天自動下架。沒填就一直顯示</div>');
       h += '<div style="display:flex;gap:10px;margin-top:8px">';
       h += '<button onclick="document.getElementById(\'linkEditorModal\').style.display=\'none\'" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#FFF;font-size:15px;font-weight:700;cursor:pointer">取消</button>';
       h += '<button onclick="linkSubmitEditor()" style="flex:1;padding:13px;border-radius:12px;border:none;background:var(--black);color:var(--yellow);font-size:15px;font-weight:700;cursor:pointer">' + (id ? '儲存' : '新增') + '</button>';
@@ -4759,7 +4782,8 @@ function toggleRole() {
         subcategory: document.getElementById('linkF_sub').value.trim(),
         title: title, url: url,
         description: document.getElementById('linkF_desc').value.trim(),
-        shareText: document.getElementById('linkF_share').value
+        shareText: document.getElementById('linkF_share').value,
+        expiresAt: document.getElementById('linkF_expires').value
       };
       showLoading();
       const done = function(r) {
@@ -5130,7 +5154,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-22·b41b7c';
+      var VERSION = '2026-12-22·2bfad8';
       var applying = false;
 
       function showUpdatedToast(ver) {
