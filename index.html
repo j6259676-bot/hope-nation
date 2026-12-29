@@ -432,6 +432,14 @@
     .adm-tbl td.s { color:#3C5464; }
     .adm-nm { display:inline-flex; align-items:center; border:none; border-radius:7px; padding:3px 8px; margin:0 4px 4px 0; font-size:13px; font-weight:600; background:rgba(60,84,100,.08); color:var(--teal); cursor:pointer; text-align:left; max-width:100%; overflow-wrap:anywhere; }
     .adm-nm.host { background:none; padding:2px 4px; font-weight:400; color:#3C5464; }
+    /* Host 欄：一行一位夥伴，左邊名字、右邊想服事的角色，標籤起點對齊（James 12/29） */
+    .adm-hosts { display:grid; grid-template-columns:minmax(0,max-content) max-content; justify-content:start; column-gap:10px; }
+    .adm-hosts .adm-nm { grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:start; margin:0; padding:5px 4px; width:100%; }
+    .adm-hosts .adm-nm > span { min-width:0; overflow-wrap:anywhere; }
+    .adm-hosts .adm-tags { display:flex; gap:4px; }
+    .adm-hosts + .adm-add { margin-top:6px; }
+    .adm-wish { display:inline-block; font-size:12px; font-weight:600; line-height:1.5; border-radius:5px; padding:0 6px; background:rgba(60,84,100,.1); color:#3C5464; white-space:nowrap; flex-shrink:0; }
+    .adm-wish.on { background:var(--yellow); color:var(--black); }
     .adm-nm.hit { background:var(--yellow); color:var(--teal); }
     .adm-nm.req { box-shadow:inset 0 0 0 1.5px #C8956A; }
     .adm-miss { display:inline-flex; align-items:center; gap:4px; border:1.5px dashed #B5562F; background:#F8E7DD; color:#B5562F; border-radius:7px; padding:2px 8px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -4172,6 +4180,19 @@ function toggleRole() {
       const unfilled = ((schedUnfilledData && schedUnfilledData.unfilled) || []).filter(function(u) { return ignoreFocus || schedFocusHome_(u.homeSession || '未分場'); });
       return { period: period, roles: roles, tblRoles: tblRoles, slots: slots, assignedCount: assignedCount, filledN: Object.keys(filled).length, unfilled: unfilled };
     }
+    // 夥伴自己勾的「也能擔任」角色（跟管理者指派的 adminRole 不同）。同一人同一場可能有多列，合併後照固定順序排
+    // 回傳 null＝這個人沒填這場
+    function _schedWishRoles_(date, session, rowIndex) {
+      const cells = ((schedOverviewData && schedOverviewData.grid) || {})[date + '|' + session] || [];
+      const mine = cells.filter(function(c) { return c.personRowIndex === rowIndex && ['available', 'assigned', 'change_requested'].indexOf(String(c.status || '')) >= 0; });
+      if (!mine.length) return null;
+      const out = [];
+      mine.forEach(function(c) { (c.roles || []).forEach(function(r) { if (r && out.indexOf(r) < 0) out.push(r); }); });
+      return out.sort(function(a, b) { return _schedRoleRank_(a) - _schedRoleRank_(b); });
+    }
+    function _schedWishTags_(roles, onRole) {
+      return (roles || []).map(function(r) { return '<span class="adm-wish' + (r === onRole ? ' on' : '') + '">' + esc(r) + '</span>'; }).join('');
+    }
     function _schedSlotLabel_(date, session) {
       const d = String(date).split('-');
       return parseInt(d[1], 10) + '/' + parseInt(d[2], 10) + ' ' + sessName(session);
@@ -4270,7 +4291,7 @@ function toggleRole() {
       let h = '<div class="adm-tools">';
       h += '<label class="adm-search">' + lucide('search') + '<input id="admTblQ" type="search" placeholder="找夥伴的名字" value="' + esc(schedTblQ) + '" oninput="schedTblSearch(this.value)"></label>';
       h += '<button class="adm-chip' + (schedTblOnly === 'miss' ? ' on' : '') + '" onclick="schedTblFilter(\'' + (schedTblOnly === 'miss' ? 'all' : 'miss') + '\')">只看缺人 ' + missN + '</button>';
-      h += '</div><div id="admTblBody">' + _schedTblBody_(M) + '</div>';
+      h += '</div><div style="font-size:12px;color:var(--muted);margin:0 0 10px">Host 名字旁的標籤，是夥伴自己選、想服事的角色</div><div id="admTblBody">' + _schedTblBody_(M) + '</div>';
       return h;
     }
     function schedTblSearch(v) {
@@ -4306,7 +4327,7 @@ function toggleRole() {
       const md = function(ds) { const d = ds.split('-'); return parseInt(d[1], 10) + '/' + parseInt(d[2], 10); };
       const wd = function(ds) { return '日一二三四五六'.charAt(new Date(ds + 'T00:00:00').getDay()); };
       const assignBtn = function(x, p, cls) {
-        return '<button class="adm-nm' + (cls || '') + (hit(p.name) ? ' hit' : '') + (p.req ? ' req' : '') + '" title="' + (p.req ? '申請調整中' : '點一下改角色或移除') + '" onclick="schedOpenAssign(' + p.row + ',' + _qaJ_(p.name) + ',' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + encRoles + ',' + _qaJ_(p.adminRole || '') + ')">' + esc(p.name) + '</button>';
+        return '<button class="adm-nm' + (cls || '') + (hit(p.name) ? ' hit' : '') + (p.req ? ' req' : '') + '" title="' + (p.req ? '申請調整中' : (p.wish && p.wish.length ? '想服事 ' + esc(p.wish.join('、')) + '；' : '') + '點一下改角色或移除') + '" onclick="schedOpenAssign(' + p.row + ',' + _qaJ_(p.name) + ',' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + encRoles + ',' + _qaJ_(p.adminRole || '') + ')">' + (p.wish ? '<span>' + esc(p.name) + '</span><span class="adm-tags">' + _schedWishTags_(p.wish) + '</span>' : esc(p.name)) + '</button>';
       };
       const roleCell = function(x, r) {
         const ps = x.rolePeople[r] || [];
@@ -4321,7 +4342,10 @@ function toggleRole() {
       };
       const hostCell = function(x) {
         if (!x.pool.length) return (x.future ? '' : '<span style="color:var(--muted);font-size:12px">還沒有人</span>') + addBtn(x);
-        return x.pool.map(function(c) { return assignBtn(x, { row: c.personRowIndex, name: c.name, adminRole: '' }, ' host'); }).join('') + addBtn(x);
+        // 有勾想服事角色的人排前面，名字旁直接標出來（James 12/29：管理者要看得到誰想做什麼）
+        const ps = x.pool.map(function(c) { return { row: c.personRowIndex, name: c.name, adminRole: '', wish: _schedWishRoles_(x.date, x.session, c.personRowIndex) || [] }; });
+        return '<div class="adm-hosts">' + ps.filter(function(p) { return p.wish.length; }).concat(ps.filter(function(p) { return !p.wish.length; }))
+          .map(function(p) { return assignBtn(x, p, ' host'); }).join('') + '</div>' + addBtn(x);
       };
       const flagCell = function(x) {
         return x.reqs.map(function(c) {
@@ -4331,7 +4355,7 @@ function toggleRole() {
       // 桌機／平板：表格
       let h = '';
       h += '<div class="adm-tbl-wrap"><table class="adm-tbl"><colgroup><col style="width:64px"><col style="width:70px">';
-      M.tblRoles.forEach(function() { h += '<col style="width:' + Math.floor(56 / M.tblRoles.length) + '%">'; });
+      M.tblRoles.forEach(function() { h += '<col style="width:' + Math.floor(46 / M.tblRoles.length) + '%">'; });
       h += '<col></colgroup><thead><tr><th>日期</th><th>場次</th>';
       M.tblRoles.forEach(function(r) { h += '<th>' + esc(r) + '</th>'; });
       h += '<th>Host（接待）</th></tr></thead><tbody>';
@@ -4396,27 +4420,32 @@ function toggleRole() {
         modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
         document.body.appendChild(modal);
       }
+      // 從某個角色的空位點進來：想做這個角色的人排最上面；其次才看這期排最少次
+      const wishOf = {};
+      x.pool.concat(busy).forEach(function(c) { const row = c.personRowIndex || c.row; wishOf[row] = _schedWishRoles_(date, session, row) || []; });
+      const wants = function(row) { return wantRole && wishOf[row].indexOf(wantRole) >= 0 ? 1 : 0; };
+      busy.sort(function(a, b) { return wants(b.row) - wants(a.row); });
       const pool = x.pool.slice().sort(function(a, b) {
-        return ((M.assignedCount[a.personRowIndex] || 0) - (M.assignedCount[b.personRowIndex] || 0)) || String(a.name).localeCompare(String(b.name), 'zh-Hant');
+        return (wants(b.personRowIndex) - wants(a.personRowIndex)) || ((M.assignedCount[a.personRowIndex] || 0) - (M.assignedCount[b.personRowIndex] || 0)) || String(a.name).localeCompare(String(b.name), 'zh-Hant');
       });
       let h = '<div style="background:#FDFCF9;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;box-sizing:border-box;max-height:80vh;display:flex;flex-direction:column">';
       h += '<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px;flex-shrink:0"></div>';
       h += '<div style="font-size:15px;font-weight:700">' + esc(_schedSlotLabel_(date, session)) + (wantRole ? ' 找人擔任 ' + esc(wantRole) : x.missing.length ? ' 缺 ' + esc(x.missing.join('、')) : '') + '</div>';
-      h += '<div style="font-size:13px;color:var(--muted);margin:2px 0 12px">勾了這場的人，這期排最少次的在最上面</div>';
+      h += '<div style="font-size:13px;color:var(--muted);margin:2px 0 12px">' + (pool.some(function(c) { return wants(c.personRowIndex); }) ? '想服事 ' + esc(wantRole) + ' 的人在最上面，再來是這期排最少次的' : '勾了這場的人，這期排最少次的在最上面') + '</div>';
       h += '<div style="overflow-y:auto;flex:1;min-height:60px">';
       if (!pool.length) h += '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">還沒有人勾這場，可以從下面加入其他夥伴</div>';
       pool.forEach(function(c) {
         const n = M.assignedCount[c.personRowIndex] || 0;
-        const tags = (c.roles || []).map(function(r) { return '<span style="font-size:11px;border-radius:5px;padding:0 6px;background:rgba(60,84,100,.08);color:#3C5464;white-space:nowrap;flex-shrink:0">' + esc(r) + '</span>'; }).join('');
+        const tags = _schedWishTags_(wishOf[c.personRowIndex], wantRole);
         h += '<button data-pool-row="' + c.personRowIndex + '" data-pool-name="' + esc(c.name) + '" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:11px 10px;border:none;border-bottom:1px solid var(--border);background:#FFF;cursor:pointer;font-size:14px">';
-        h += '<span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(c.name) + '</span>' + tags;
+        h += '<span style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(c.name) + '</span>' + tags + '</span>';
         h += '<span style="margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;flex-shrink:0">這期排 ' + n + ' 次</span></button>';
       });
       if (busy.length) {
         h += '<div style="font-size:13px;color:var(--muted);margin:16px 0 8px">這場已經有角色的人，也可以再加一個角色</div>';
         busy.forEach(function(p) {
           h += '<button data-pool-row="' + p.row + '" data-pool-name="' + esc(p.name) + '" data-pool-cur="' + esc(p.adminRole) + '" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:11px 10px;border:none;border-bottom:1px solid var(--border);background:#FFF;cursor:pointer;font-size:14px">';
-          h += '<span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(p.name) + '</span>';
+          h += '<span style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere">' + esc(p.name) + '</span>' + _schedWishTags_(wishOf[p.row], wantRole) + '</span>';
           h += '<span style="margin-left:auto;font-size:12px;color:var(--muted);flex-shrink:0">現在是 ' + esc(_splitRoles_(p.adminRole).join('、')) + '</span></button>';
         });
       }
@@ -4968,6 +4997,16 @@ function toggleRole() {
       subEl.style.cssText = 'font-size:13px;color:var(--muted);margin-bottom:16px';
       subEl.textContent = dateLabel + ' ' + session;
       inner.appendChild(subEl);
+      // 這個人自己勾的角色；沒勾這場（從「加人」進來）就不顯示
+      const wish = _schedWishRoles_(date, session, rowIndex);
+      if (wish) {
+        subEl.style.marginBottom = '8px';
+        const wishEl = document.createElement('div');
+        wishEl.id = 'schedAssignWish';
+        wishEl.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:#3C5464;margin-bottom:16px';
+        wishEl.innerHTML = wish.length ? '<span>想服事</span>' + _schedWishTags_(wish) : '<span>沒有另外選角色，預設 Host</span>';
+        inner.appendChild(wishEl);
+      }
       const labelEl = document.createElement('div');
       labelEl.style.cssText = 'font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px';
       labelEl.textContent = '指派角色（可複選）';
@@ -5154,7 +5193,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-22·2bfad8';
+      var VERSION = '2026-12-29·34d2fa';
       var applying = false;
 
       function showUpdatedToast(ver) {
