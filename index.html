@@ -430,6 +430,8 @@
     .adm-tbl tr.past td { opacity:.5; }
     .adm-tbl td.d { font-weight:700; white-space:nowrap; width:64px; }
     .adm-tbl td.s { color:#3C5464; }
+    .adm-total { font-size:12px; color:var(--muted); white-space:nowrap; }
+    .adm-total b { color:var(--teal); }
     .adm-nm { display:inline-flex; align-items:center; border:none; border-radius:7px; padding:3px 8px; margin:0 4px 4px 0; font-size:13px; font-weight:600; background:rgba(60,84,100,.08); color:var(--teal); cursor:pointer; text-align:left; max-width:100%; overflow-wrap:anywhere; }
     .adm-nm.host { background:none; padding:2px 4px; font-weight:400; color:#3C5464; }
     /* Host 欄：一行一位夥伴，左邊名字、右邊想服事的角色，標籤起點對齊（James 12/29） */
@@ -4162,10 +4164,12 @@ function toggleRole() {
       });
       const slots = (d.slots || []).filter(function(sl) { return inFocus(sl.session); }).map(function(sl) {
         const key = sl.date + '|' + sl.session;
-        const byRole = {}, rolePeople = {}, pool = [], reqs = [], seen = {};
+        const byRole = {}, rolePeople = {}, pool = [], reqs = [], seen = {}, serving = {};
         (grid[key] || []).forEach(function(c) {
           const st = String(c.status || '');
           if (st === 'change_requested') reqs.push(c);
+          // 服事總人數：可服事＋已指派，一人算一次，申請調整中不算（跟後端 getServingCountForSlot、聚會紀錄同一套算法）
+          if (st === 'available' || st === 'assigned') serving[c.personRowIndex] = 1;
           if (st === 'available' || st === 'assigned' || st === 'change_requested') {
             _splitRoles_(c.adminRole).forEach(function(r) {
               (byRole[r] = byRole[r] || []).push(c.name);
@@ -4174,7 +4178,7 @@ function toggleRole() {
             if (!c.adminRole && st !== 'change_requested' && !seen[c.personRowIndex]) { seen[c.personRowIndex] = 1; pool.push(c); }
           }
         });
-        return { date: sl.date, session: sl.session, byRole: byRole, rolePeople: rolePeople, pool: pool, reqs: reqs,
+        return { date: sl.date, session: sl.session, byRole: byRole, rolePeople: rolePeople, pool: pool, reqs: reqs, total: Object.keys(serving).length,
                  missing: tblRoles.filter(function(r) { return !byRole[r]; }), future: sl.date >= today };
       });
       const unfilled = ((schedUnfilledData && schedUnfilledData.unfilled) || []).filter(function(u) { return ignoreFocus || schedFocusHome_(u.homeSession || '未分場'); });
@@ -4265,7 +4269,7 @@ function toggleRole() {
         wk.forEach(function(x) {
           h += '<div class="adm-sess"><div class="adm-sess-top"><b style="font-size:14px">' + esc(sessName(x.session)) + '</b>';
           h += x.missing.length ? '<span class="adm-pill need">缺 ' + x.missing.length + '</span>' : '<span class="adm-pill live">' + lucide('check') + '齊了</span>';
-          h += '<span style="margin-left:auto;font-size:12px;color:var(--muted)">Host ' + x.pool.length + ' 位</span></div><dl class="adm-roles">';
+          h += '<span style="margin-left:auto;font-size:12px;color:var(--muted)">共 <b style="color:var(--teal)">' + x.total + '</b> 位，Host ' + x.pool.length + ' 位</span></div><dl class="adm-roles">';
           M.roles.forEach(function(r) {
             const n = x.byRole[r];
             h += '<dt>' + esc(r) + '</dt>' + (n ? '<dd>' + esc(n.join('、')) + '</dd>' : '<dd class="miss" style="cursor:pointer" onclick="schedOpenSlotPool(' + _qaJ_(x.date) + ',' + _qaJ_(x.session) + ',' + _qaJ_(r) + ')">還沒排</dd>');
@@ -4363,7 +4367,7 @@ function toggleRole() {
       rows.forEach(function(x) {
         const first = x.date !== last; last = x.date;
         h += '<tr class="' + (first ? 'day1' : '') + (x.future ? '' : ' past') + '"><td class="d">' + (first ? md(x.date) + ' <span style="font-weight:400;color:var(--muted)">' + wd(x.date) + '</span>' : '') + '</td>';
-        h += '<td class="s">' + esc(sessTime(x.session) || x.session) + (x.reqs.length ? '<div style="margin-top:6px">' + flagCell(x) + '</div>' : '') + '</td>';
+        h += '<td class="s">' + esc(sessTime(x.session) || x.session) + '<div class="adm-total">共 <b>' + x.total + '</b> 位</div>' + (x.reqs.length ? '<div style="margin-top:6px">' + flagCell(x) + '</div>' : '') + '</td>';
         M.tblRoles.forEach(function(r) { h += '<td>' + roleCell(x, r) + '</td>'; });
         h += '<td>' + hostCell(x) + '</td></tr>';
       });
@@ -4387,7 +4391,7 @@ function toggleRole() {
         mrows = rows.filter(function(x) { return x.date === schedTblDate; });
       }
       mrows.forEach(function(x) {
-        h += '<div class="adm-card adm-mcard"' + (x.future ? '' : ' style="opacity:.6"') + '><div class="adm-sect" style="padding-bottom:8px"><b style="font-size:14px">' + esc(_schedSlotLabel_(x.date, x.session)) + '</b><span style="margin-left:auto">' + flagCell(x) + '</span></div><dl class="adm-roles">';
+        h += '<div class="adm-card adm-mcard"' + (x.future ? '' : ' style="opacity:.6"') + '><div class="adm-sect" style="padding-bottom:8px"><b style="font-size:14px">' + esc(_schedSlotLabel_(x.date, x.session)) + '</b><span class="adm-total">共 <b>' + x.total + '</b> 位</span><span style="margin-left:auto">' + flagCell(x) + '</span></div><dl class="adm-roles">';
         M.tblRoles.forEach(function(r) { h += '<dt>' + esc(r) + '</dt><dd>' + roleCell(x, r) + '</dd>'; });
         h += '<dt>Host</dt><dd>' + hostCell(x) + '</dd></dl></div>';
       });
@@ -5193,7 +5197,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-29·34d2fa';
+      var VERSION = '2026-12-29·08b5c1';
       var applying = false;
 
       function showUpdatedToast(ver) {
