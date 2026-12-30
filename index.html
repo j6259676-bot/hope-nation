@@ -14,6 +14,16 @@
   <meta name="theme-color" content="#1D292E">
   <meta name="description" content="The Hope 線上分部服事夥伴工具：家人記錄、服事排班、常用連結">
   <link rel="manifest" href="manifest.json">
+  <script>
+    // 存到桌面（教學模式 ?a2hs=1）：Apple 的桌面圖示跟 Safari 不共用儲存空間，記不到專屬金鑰。
+    // manifest 的 start_url 不帶金鑰，所以教學模式先拿掉 manifest，讓圖示記住「目前網址」（含 ?k=）。
+    // 桌面圖示每次打開都帶著 a2hs=1，由下方金鑰段處理。
+    window.HN_STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    window.HN_APPLE_SAFARI = /AppleWebKit/.test(navigator.userAgent) && /Version\/[\d.]+.*Safari/.test(navigator.userAgent)
+      && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|Chrome|Android|Line\/|FBA[NV]|Instagram/.test(navigator.userAgent);
+    window.HN_A2HS = /[?&]a2hs=1/.test(location.search) && !window.HN_STANDALONE;
+    if (window.HN_A2HS && window.HN_APPLE_SAFARI) document.querySelector('link[rel="manifest"]').remove();
+  </script>
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
@@ -493,6 +503,39 @@
       .input { font-size: 16px !important; }
     }
 
+    /* 存到桌面 */
+    .install-card { max-width: 508px; margin: 16px auto 0; background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    @media (max-width: 540px) { .install-card { margin: 16px 16px 0; } }
+    .install-card b { display: block; font-size: 16px; font-weight: 800; }
+    .install-card p { font-size: 14px; color: var(--muted); line-height: 1.6; margin: 4px 0 12px; }
+    .install-card div { display: flex; gap: 8px; }
+    @media (min-width: 700px) {
+      .install-card { max-width: 728px; } .install-card:not([hidden]) { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: center; }
+      .install-card p { margin: 2px 0 0; } .install-card div { grid-column: 2; grid-row: 1 / 3; } .install-card .link-btn { min-width: 112px; }
+    }
+    @media (min-width: 1040px) { .install-card { max-width: 888px; } }
+    .install-ov { position: fixed; inset: 0; z-index: 700; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+    .install-sheet { background: var(--white); width: 100%; max-width: 540px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 20px 20px calc(20px + var(--safe-bottom)); }
+    @media (min-width: 640px) { .install-ov { align-items: center; } .install-sheet { max-width: 460px; border-radius: 20px; padding: 24px; } }
+    .install-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .install-head h2 { font-size: 20px; font-weight: 900; line-height: 1.4; }
+    .install-x { flex: 0 0 auto; width: 44px; height: 44px; margin: -8px -10px 0 0; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .install-x svg { width: 22px; height: 22px; }
+    .install-lead { font-size: 15px; line-height: 1.65; color: var(--muted); margin: 2px 0 14px; }
+    .install-steps { list-style: none; margin: 0 0 16px; }
+    .install-steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--border-light); }
+    .install-steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--yellow); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .install-steps .t { font-size: 16px; font-weight: 700; line-height: 1.6; }
+    .install-steps .s { font-size: 14px; color: var(--muted); line-height: 1.6; margin-top: 2px; }
+    .install-key { display: inline-flex; align-items: center; gap: 6px; margin: 8px 8px 0 0; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 14px; font-weight: 500; }
+    .install-key svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .install-sw { width: 34px; height: 20px; border-radius: 10px; background: #34C759; position: relative; }
+    .install-sw::after { content: ''; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFF; }
+    .install-alt { border-top: 1px solid var(--border-light); padding-top: 14px; font-size: 14px; color: var(--muted); line-height: 1.65; }
+    .install-sheet { outline: none; }
+    .btn-primary + .install-alt { margin-top: 18px; }
+    .install-alt .link-btn { width: 100%; margin-top: 10px; min-height: 46px; }
+
     /* Lightbox */
     .lightbox-overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,0.88);
@@ -523,6 +566,7 @@
   </div>
 
   <div class="nav"><div class="nav-inner" id="navBar"></div></div>
+  <div id="installCard" class="install-card" hidden></div>
   <div class="main" id="mainContent"></div>
   <!-- 常駐版本標示。目的是讓「夥伴手上是哪一版」隨時查得到，而不是只在更新那
        兩秒閃一次 —— 錯過就又回到不確定的狀態。夥伴回報問題時第一句可以問
@@ -530,7 +574,7 @@
   <div id="hnVersionFooter" style="
     text-align:center; font-size:11px; color:var(--muted); letter-spacing:.03em;
     padding:20px 12px calc(env(safe-area-inset-bottom) + 24px);">
-    版本 <span class="hn-ver">—</span> · <button id="adminBtn" class="ver-admin" onclick="toggleRole()">管理者登入</button>
+    版本 <span class="hn-ver">—</span> · <button id="adminBtn" class="ver-admin" onclick="toggleRole()">管理者登入</button><span id="installFoot"> · <button class="ver-admin" onclick="installOpen()">存到桌面</button></span>
   </div>
   <div id="toast" class="toast hidden"></div>
   <div id="loading" class="loading-overlay hidden">載入中...</div>
@@ -553,9 +597,15 @@
       try {
         var km = location.search.match(/[?&]k=([^&]+)/);
         if (km) {
+          var savedKey = localStorage.getItem('staffKey') || '';
           staffKey = decodeURIComponent(km[1]);
+          // 桌面圖示的網址永遠帶著當初那把金鑰；之後若換過金鑰，以裝置裡存的為準，不要蓋回舊的
+          if (window.HN_STANDALONE && savedKey && /[?&]a2hs=1/.test(location.search)) staffKey = savedKey;
           localStorage.setItem('staffKey', staffKey);
-          history.replaceState(null, '', location.pathname);
+          // 這台裝置第一次用 → 顯示「存到桌面」小卡（按過「之後再說」或存好就不再出現）
+          if (!savedKey && !window.HN_STANDALONE && !localStorage.getItem('installCard')) localStorage.setItem('installCard', 'show');
+          // 只有 Apple 教學模式要把金鑰留在網址上（圖示要記住它），關掉教學就會移除
+          if (!(window.HN_A2HS && window.HN_APPLE_SAFARI)) history.replaceState(null, '', location.pathname + location.hash);
         } else {
           staffKey = localStorage.getItem('staffKey') || '';
         }
@@ -862,7 +912,7 @@ function toggleRole() {
       let h = '<div style="max-width:380px;width:100%">';
       h += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:18px"><div style="width:4px;height:32px;background:var(--yellow);border-radius:2px"></div><div><div style="font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--yellow-dark);font-weight:700">The Hope</div><div style="font-size:20px;font-weight:900;color:var(--black)">Hope Nation 家人們</div></div></div>';
       h += '<div class="card" style="padding:20px">';
-      h += '<div style="font-size:16px;font-weight:800;margin-bottom:6px">需要專屬連結</div>';
+      h += '<div style="font-size:16px;font-weight:800;margin-bottom:6px">' + (window.HN_STANDALONE ? '第一次從桌面打開，請貼一次連結' : '需要專屬連結') + '</div>';
       h += '<div style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:16px">為保護家人們的個人資料，這個工具需要透過<b>管理者提供的專屬連結</b>開啟。如果你收過連結，重新點一次即可；或把連結貼在下方。</div>';
       h += '<input class="input" id="keyGateInput" placeholder="貼上專屬連結或金鑰" style="margin-bottom:10px">';
       h += '<button class="btn-primary" onclick="keyGateSubmit()" style="margin-bottom:14px">確認</button>';
@@ -4555,6 +4605,12 @@ function toggleRole() {
     function lucide(name, size) {
       const P = {
         copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        share: '<path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>',
+        'square-plus': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+        ellipsis: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+        'more-vertical': '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+        'monitor-down': '<path d="M12 13V7"/><path d="m15 10-3 3-3-3"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/>',
         external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
         edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
         trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
@@ -5183,6 +5239,166 @@ function toggleRole() {
 
   <script>
     // ============================================================
+    // 存到桌面（2026-12-30）
+    // 依裝置只給一種步驟。步驟來源：Apple iPhone 使用手冊、Apple 104996（Mac 加入 Dock）、
+    // Google Chrome 說明 9658361、LINE Developers「openExternalBrowser」。
+    // ============================================================
+    (function () {
+      var ua = navigator.userAgent;
+      var isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var isIOS = /iPhone|iPod/.test(ua) || isIPad;
+      var isAndroid = /Android/.test(ua);
+      var isLine = /\bLine\//.test(ua);
+      var isInApp = /FBA[NV]|Instagram|; wv\)/.test(ua);
+      var isChromium = /Chrome\//.test(ua) && !/Edg|OPR|SamsungBrowser/.test(ua);
+      var promptEvt = null;
+
+      function kind() {
+        if (isLine) return 'line';
+        if (isIOS) return window.HN_APPLE_SAFARI ? 'ios' : 'ios-other';
+        if (promptEvt) return 'prompt';
+        if (isAndroid) return isChromium && !isInApp ? 'android' : 'android-other';
+        if (window.HN_APPLE_SAFARI) return 'mac';
+        return isChromium ? 'desktop' : 'desktop-other';
+      }
+      function keyUrl(extra) {
+        return location.origin + location.pathname + '?k=' + encodeURIComponent(_lsGet_('staffKey')) + (extra || '');
+      }
+      // Apple 教學模式要重新載入一次；畫面上有還沒送出的內容就先擋下來，免得白填
+      function hasDraft() {
+        return Array.prototype.some.call(document.querySelectorAll('#mainContent textarea, #mainContent input.input:not([type="search"]):not([type="date"])'), function (el) {
+          return !el.readOnly && el.value && el.value !== el.defaultValue;
+        });
+      }
+      function done() { _lsSet_('installCard', 'done'); renderCard(); }
+
+      var K = function (icon, text) { return '<span class="install-key">' + (icon ? lucide(icon) : '') + text + '</span>'; };
+      var STEPS = {
+        ios: [
+          ['打開分享選單', '看得到分享圖示就直接點；沒有的話，先點「⋯」再點「分享」', K('share', '分享') + K('ellipsis', '更多')],
+          ['往下滑，點「加入主畫面」', '', K('square-plus', '加入主畫面')],
+          ['確認「打開為網頁 App」是開的，再點<span style="white-space:nowrap">「加入」</span>', '', '<span class="install-key">打開為網頁 App<span class="install-sw"></span></span>' + K('', '加入')]
+        ],
+        android: [
+          ['點網址列右邊的選單', '', K('more-vertical', '更多')],
+          ['點「安裝並建立捷徑」', '有些手機寫的是「加到主畫面」', K('monitor-down', '安裝並建立捷徑')],
+          ['點「安裝」', '', K('', '安裝')]
+        ],
+        desktop: [
+          ['點網址列右邊的安裝圖示', '找不到的話，點右上角「⋮」，選「投放、儲存及分享」，再選「將頁面安裝為應用程式」', K('monitor-down', '安裝')],
+          ['照畫面按「安裝」', '', K('', '安裝')]
+        ],
+        mac: [
+          ['點螢幕最上方選單的「檔案」', '', K('', '檔案')],
+          ['選「加入 Dock 中」', 'macOS Sonoma 14 以上才有這個選項', K('', '加入 Dock 中')],
+          ['點「加入」', '', K('', '加入')]
+        ]
+      };
+      var OTHER = { 'ios-other': 'Safari', 'android-other': 'Chrome', 'desktop-other': 'Chrome' };
+
+      function body(k) {
+        var h = '';
+        if (k === 'line') {
+          var b = isIOS ? 'Safari' : 'Chrome';
+          return '<p class="install-lead">LINE 裡面沒辦法存到桌面。按下面的按鈕換到手機的瀏覽器，會接著教你怎麼存。</p>'
+            + '<button class="btn-primary" onclick="installExternal()">用瀏覽器打開</button>'
+            + alt('沒有反應的話，複製連結，再到 ' + b + ' 貼上。');
+        }
+        if (OTHER[k]) {
+          return '<p class="install-lead">請改用 ' + OTHER[k] + ' 存，打開後會記得你。</p><ol class="install-steps">'
+            + li(1, ['複製你的專屬連結', '', '']) + li(2, ['打開 ' + OTHER[k] + '，貼在網址列', '', ''])
+            + li(3, ['滑到頁面最下面，點「存到桌面」', '', '']) + '</ol>'
+            + '<button class="btn-primary" onclick="installCopy()">複製我的專屬連結</button>';
+        }
+        if (k === 'prompt') {
+          return '<p class="install-lead">' + (isAndroid ? '以後從手機桌面點一下就能打開。' : '以後從電腦直接打開，不用再找連結。') + '</p>'
+            + '<button class="btn-primary" onclick="installPrompt()">安裝</button>';
+        }
+        h += '<p class="install-lead">' + (k === 'ios' ? '以後從' + (isIPad ? ' iPad ' : '手機') + '桌面點一下就能打開。' : '以後點一下就能打開，不用再找連結。') + '</p>';
+        h += '<ol class="install-steps">' + STEPS[k].map(function (s, i) { return li(i + 1, s); }).join('') + '</ol>';
+        if (k === 'ios' || k === 'mac') h += alt('存好後打開，如果出現「請貼一次連結」，貼上你的專屬連結就好，只要一次。');
+        if (k === 'android' || k === 'desktop') h += '<p class="install-alt">已經存過的話，這個選項不會再出現。</p>';
+        return h;
+      }
+      function li(n, s) {
+        return '<li><span class="n">' + n + '</span><div><div class="t">' + s[0] + '</div>' + (s[1] ? '<div class="s">' + s[1] + '</div>' : '') + s[2] + '</div></li>';
+      }
+      function alt(text) {
+        return '<div class="install-alt">' + text + '<button class="link-btn" onclick="installCopy()">' + lucide('copy') + '複製我的專屬連結</button></div>';
+      }
+
+      function show() {
+        var old = document.getElementById('installOv'); if (old) old.remove();
+        var ov = document.createElement('div');
+        ov.id = 'installOv'; ov.className = 'install-ov';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'installTitle');
+        // 內容全是上面的固定文字，沒有使用者輸入
+        ov.insertAdjacentHTML('beforeend', '<div class="install-sheet" tabindex="-1"><div class="install-head"><h2 id="installTitle">存到桌面</h2>'
+          + '<button class="install-x" aria-label="關閉" onclick="installClose()">' + lucide('x') + '</button></div>' + body(kind()) + '</div>');
+        ov.addEventListener('click', function (e) { if (e.target === ov) installClose(); });
+        document.body.appendChild(ov);
+        ov.firstChild.focus({ preventScroll: true });
+      }
+
+      window.installOpen = function () {
+        if ((kind() === 'ios' || kind() === 'mac') && !window.HN_A2HS) {
+          if (hasDraft()) { showToast('先把填到一半的內容送出，再來存到桌面'); return; }
+          location.href = keyUrl('&a2hs=1');
+          return;
+        }
+        show();
+      };
+      window.installClose = function () {
+        var ov = document.getElementById('installOv'); if (ov) ov.remove();
+        if (window.HN_A2HS && window.HN_APPLE_SAFARI) {
+          window.HN_A2HS = false;
+          history.replaceState(null, '', location.pathname);
+          var m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.json'; document.head.appendChild(m);
+          done();
+        }
+      };
+      window.installExternal = function () { done(); location.href = keyUrl('&a2hs=1&openExternalBrowser=1'); };
+      window.installCopy = function () { linkCopy_(keyUrl(), '已複製，這是你專用的連結，請不要轉傳'); };
+      window.installLater = function () { done(); showToast('之後可以從頁面最下面找到'); };
+      window.installPrompt = function () {
+        if (!promptEvt) { show(); return; }
+        var e = promptEvt; promptEvt = null;
+        e.prompt();
+        e.userChoice.then(function (r) {
+          if (r && r.outcome === 'accepted') { installClose(); done(); } else { show(); }
+        });
+      };
+
+      function renderCard() {
+        var c = document.getElementById('installCard');
+        var on = !window.HN_STANDALONE && _lsGet_('installCard') === 'show';
+        c.hidden = !on;
+        if (on && !c.firstChild) {
+          c.insertAdjacentHTML('beforeend', '<b>把這個工具存到桌面</b><p>下次服事點一下就能打開，不用再找連結。</p>'
+            + '<div><button class="link-btn primary" onclick="installOpen()">教我怎麼存</button><button class="link-btn" onclick="installLater()">之後再說</button></div>');
+        }
+        document.getElementById('installFoot').hidden = window.HN_STANDALONE;
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); promptEvt = e;
+        if (document.getElementById('installOv')) show();
+      });
+      window.addEventListener('appinstalled', function () {
+        promptEvt = null; installClose(); done(); showToast('已經存好了');
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('installOv')) installClose(); });
+
+      renderCard();
+      if (!window.HN_STANDALONE && _lsGet_('staffKey')) {
+        if (window.HN_A2HS) show();
+        else if (location.hash === '#install') { history.replaceState(null, '', location.pathname); installOpen(); }
+      }
+    })();
+  </script>
+
+  <script>
+    // ============================================================
     // service worker 註冊 ＋ 更新機制
     // 規格：my-agent/100_Todo/projects/hope-nation-perf/SPEC.md §3-A
     //
@@ -5197,7 +5413,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-29·08b5c1';
+      var VERSION = '2026-12-30·6c0b26';
       var applying = false;
 
       function showUpdatedToast(ver) {

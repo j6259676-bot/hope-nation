@@ -229,6 +229,9 @@
       .back:hover { color: var(--white); }
     }
 
+    .install-link { display: block; width: fit-content; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--text2); text-decoration: underline; text-underline-offset: 3px; }
+    .install-link[hidden] { display: none; }
+
     @media (prefers-reduced-motion: reduce) { .chapter-btn svg, .sec-btn > svg, .case-q svg { transition: none; } }
   </style>
 </head>
@@ -247,6 +250,12 @@
     <aside class="toc" id="toc" aria-label="段落目錄"></aside>
     <main class="main" id="main"><div class="state">載入中⋯</div></main>
   </div>
+
+  <!-- 已經從桌面打開的人不用看到 -->
+  <a class="install-link" id="installLink" href="./#install">把服事工具存到桌面</a>
+  <script>
+    document.getElementById('installLink').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  </script>
 
   <script src="icons.js?v=2026-10-27c"></script>
   <script>
