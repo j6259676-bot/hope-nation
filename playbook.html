@@ -162,6 +162,7 @@
     .ph span { display: block; font-size: 14px; color: var(--text2); line-height: 1.6; margin-top: 2px; }
     .wide { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 10px; }
     .wide img { width: 100%; border-radius: 8px; display: block; border: 1px solid var(--border-light); }
+    .wide video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; display: block; background: #1D292E; }
     .wide h3 { font-size: 15px; font-weight: 900; margin: 10px 4px 2px; }
     .wide p { font-size: 14px; color: var(--text2); line-height: 1.55; margin: 0 4px 4px; }
     .set { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 4px 12px; }
@@ -370,6 +371,8 @@
           return '<div class="shot blk"><img src="' + esc(b.img) + '" alt="' + esc(b.title) + '畫面" loading="lazy"><div><h3>' + esc(b.title) + '</h3><ol>' + b.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' + (b.note ? '<div class="shot-note">' + esc(b.note) + '</div>' : '') + '</div></div>';
         case 'wideshot':
           return '<div class="wide blk"><img src="' + esc(b.img) + '" alt="' + esc(b.title) + '畫面" loading="lazy"><h3>' + esc(b.title) + '</h3><p>' + esc(b.text) + '</p></div>';
+        case 'video':
+          return '<div class="wide blk"><video src="' + esc(b.src) + '" poster="' + esc(b.poster) + '" controls playsinline preload="none"></video><h3>' + esc(b.title) + '</h3><p>' + esc(b.text) + '</p></div>';
         case 'settings':
           return '<div class="set blk">' + b.items.map(i => '<div class="set-i ' + (i.on ? 'on' : 'off') + '"><span class="set-box">' + icon('check') + '</span><span class="l">' + esc(i.label) + (i.value ? '<span class="set-v">' + esc(i.value) + '</span>' : '') + '</span></div>').join('') + '</div>';
         case 'timecalc':
