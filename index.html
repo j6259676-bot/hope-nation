@@ -543,6 +543,24 @@
       cursor: pointer;
     }
     .lightbox-img { max-width: 90vw; max-height: 90vh; border-radius: 12px; object-fit: contain; }
+    /* 使用教學 */
+    .tour-stage { position: fixed; inset: 0; z-index: 650; background: var(--bg); overflow: hidden; }
+    .tour-stage .main { padding-bottom: 100vh; }
+    .tour-stage *, .tour-stage *::before, .tour-stage *::after { animation: none !important; transition: none !important; }
+    .tour-layer { position: fixed; inset: 0; z-index: 651; touch-action: none; outline: none; }
+    .tour-layer svg.tour-mask { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .tour-call { position: absolute; width: min(360px, calc(100vw - 32px)); background: #1D292E; color: #FFF; border-radius: 16px; padding: 16px 18px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+    .tour-call::before { content: ''; position: absolute; left: var(--ax); width: 14px; height: 14px; margin-left: -7px; background: #1D292E; transform: rotate(45deg); }
+    .tour-call.below::before { top: -6px; } .tour-call.above::before { bottom: -6px; } .tour-call.free::before { display: none; }
+    .tour-step { font-size: 13px; color: rgba(255,255,255,.72); } .tour-step b { color: #FFCC32; }
+    .tour-call h2 { font-size: 19px; font-weight: 900; line-height: 1.4; margin: 4px 0 4px; }
+    .tour-call p { font-size: 16px; line-height: 1.6; text-wrap: pretty; }
+    .tour-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
+    .tour-row button { min-height: 46px; border-radius: 12px; border: 0; padding: 0 20px; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .tour-row .go { background: #FFCC32; color: #1D292E; margin-left: auto; } .tour-row .skip { background: none; color: rgba(255,255,255,.8); padding: 0 12px 0 0; }
+    @media (max-height: 600px) { .tour-call { padding: 12px 16px; } .tour-call h2 { font-size: 18px; margin: 2px 0; } .tour-call p { font-size: 15px; line-height: 1.5; } .tour-row { margin-top: 8px; } }
+    .tour-row .go, .tour-row .skip { white-space: nowrap; } @media (max-width: 340px) { .tour-row .go { padding: 0 12px; font-size: 15px; } .tour-row .skip { font-size: 15px; padding: 0; } }
+    .tour-row button:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -574,7 +592,7 @@
   <div id="hnVersionFooter" style="
     text-align:center; font-size:11px; color:var(--muted); letter-spacing:.03em;
     padding:20px 12px calc(env(safe-area-inset-bottom) + 24px);">
-    版本 <span class="hn-ver">—</span> · <button id="adminBtn" class="ver-admin" onclick="toggleRole()">管理者登入</button><span id="installFoot"> · <button class="ver-admin" onclick="installOpen()">存到桌面</button></span>
+    版本 <span class="hn-ver">—</span> · <button id="adminBtn" class="ver-admin" onclick="toggleRole()">管理者登入</button><span id="installFoot"> · <button class="ver-admin" style="white-space:nowrap" onclick="installOpen()">把服事 app 存到桌面</button></span>
   </div>
   <div id="toast" class="toast hidden"></div>
   <div id="loading" class="loading-overlay hidden">載入中...</div>
@@ -604,6 +622,8 @@
           localStorage.setItem('staffKey', staffKey);
           // 這台裝置第一次用 → 顯示「存到桌面」小卡（按過「之後再說」或存好就不再出現）
           if (!savedKey && !window.HN_STANDALONE && !localStorage.getItem('installCard')) localStorage.setItem('installCard', 'show');
+          // 同樣只有第一次用的裝置會自動看到使用教學；從 LINE 跳來存桌面的那次不跳，避免兩個教學疊在一起
+          if (!savedKey && !window.HN_STANDALONE && !window.HN_A2HS && !localStorage.getItem('tour')) localStorage.setItem('tour', 'show');
           // 只有 Apple 教學模式要把金鑰留在網址上（圖示要記住它），關掉教學就會移除
           if (!(window.HN_A2HS && window.HN_APPLE_SAFARI)) history.replaceState(null, '', location.pathname + location.hash);
         } else {
@@ -905,6 +925,7 @@ function toggleRole() {
     // ===== 金鑰引導頁（後端回 needKey 時顯示，蓋住整個畫面；內容全靜態無使用者輸入）=====
     function showKeyGate() {
       if (document.getElementById('keyGate')) return;
+      if (window.tourAbort) window.tourAbort(); // 金鑰不對：先處理金鑰，教學等下次進來再看
       hideLoading();
       const d = document.createElement('div');
       d.id = 'keyGate';
@@ -5307,7 +5328,7 @@ function toggleRole() {
         if (OTHER[k]) {
           return '<p class="install-lead">請改用 ' + OTHER[k] + ' 存，打開後會記得你。</p><ol class="install-steps">'
             + li(1, ['複製你的專屬連結', '', '']) + li(2, ['打開 ' + OTHER[k] + '，貼在網址列', '', ''])
-            + li(3, ['滑到頁面最下面，點「存到桌面」', '', '']) + '</ol>'
+            + li(3, ['滑到頁面最下面，點「把服事 app 存到桌面」', '', '']) + '</ol>'
             + '<button class="btn-primary" onclick="installCopy()">複製我的專屬連結</button>';
         }
         if (k === 'prompt') {
@@ -5333,7 +5354,7 @@ function toggleRole() {
         ov.id = 'installOv'; ov.className = 'install-ov';
         ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'installTitle');
         // 內容全是上面的固定文字，沒有使用者輸入
-        ov.insertAdjacentHTML('beforeend', '<div class="install-sheet" tabindex="-1"><div class="install-head"><h2 id="installTitle">存到桌面</h2>'
+        ov.insertAdjacentHTML('beforeend', '<div class="install-sheet" tabindex="-1"><div class="install-head"><h2 id="installTitle">把服事 app 存到桌面</h2>'
           + '<button class="install-x" aria-label="關閉" onclick="installClose()">' + lucide('x') + '</button></div>' + body(kind()) + '</div>');
         ov.addEventListener('click', function (e) { if (e.target === ov) installClose(); });
         document.body.appendChild(ov);
@@ -5374,7 +5395,7 @@ function toggleRole() {
         var on = !window.HN_STANDALONE && _lsGet_('installCard') === 'show';
         c.hidden = !on;
         if (on && !c.firstChild) {
-          c.insertAdjacentHTML('beforeend', '<b>把這個工具存到桌面</b><p>下次服事點一下就能打開，不用再找連結。</p>'
+          c.insertAdjacentHTML('beforeend', '<b>把服事 app 存到桌面</b><p>下次服事點一下就能打開，不用再找連結。</p>'
             + '<div><button class="link-btn primary" onclick="installOpen()">教我怎麼存</button><button class="link-btn" onclick="installLater()">之後再說</button></div>');
         }
         document.getElementById('installFoot').hidden = window.HN_STANDALONE;
@@ -5399,6 +5420,158 @@ function toggleRole() {
 
   <script>
     // ============================================================
+    // 使用教學（2026-12-30）：記錄 → 查詢 → 排班 → 連結和手冊
+    // 畫面是用 app 自己的 render 函式畫在另外一層（.tour-stage），資料是下面這份假的。
+    // 換上假資料 → 畫 → 換回來，全在同一個同步區塊裡做完，所以後端回應插不進來，
+    // 真畫面、填到一半的內容、localStorage 都不會被動到，也不會送出任何請求。
+    // ============================================================
+    (function () {
+      var STEPS = [
+        { tab: 'record', label: '記錄', title: '聊完，記下你認識的家人', text: '姓名或 YT 帳號填一個就可以，寫好按最下面的「送出紀錄」。',
+          find: function (st) { return [[st.querySelector('.record-main .card')]]; } },
+        { tab: 'search', label: '查詢', title: '下次聊之前，先查他的名字', text: '查姓名，就看得到之前聊過什麼。',
+          find: function (st) { return [[st.querySelector('.main input[type="search"]'), st.querySelector('.search-card').parentNode]]; } },
+        { tab: 'schedule', label: '排班', title: '點格子，標出你可以服事的週', text: '點一下「可服事」，再點「休息」，會自動儲存。第一次先選你的名字。',
+          find: function (st) { return [[st.querySelector('.sf-list')]]; } },
+        { tab: 'links', label: '連結和手冊', title: '連結和手冊，隨時打開來用', text: '傳給家人的，點「複製分享」再貼上。想知道怎麼服事，點右上角「手冊」。',
+          find: function (st) { return [[st.querySelector('.link-card')], [st.querySelector('.header-handbook')]]; } }
+      ];
+      var stage, layer, call, path, rings, step = 0, targets = [], raf = 0, fitKey = '', inerted = [], prevFocus = null, prevOverflow = '';
+
+      function draw(tab, el) {
+        var keep = [isAdmin, activeTab, recordPersons, recordSubmitter, recordSession, recordSessionPicked, searchResults, expandedId, expandedNotes,
+          schedPersonRow, schedPersonName, schedStaffId, schedIdentityNotice, schedViewData, schedLocalEntries, schedSubView, schedLoading, schedMyFixedSessions,
+          schedShowHelp, schedShowPastWeeks, schedSaveState, schedSubmitState, schedPeriods, schedPeriodId, linksData, linksLoaded, linksGroup, saveMyServeRole_];
+        try {
+          isAdmin = false; activeTab = tab;
+          var d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()));
+          var days = [0, 1, 2].map(function (i) { var x = new Date(d); x.setDate(x.getDate() + i * 7); return localDateStr(x); });
+          var on = sessionsOn(days[0]), ses = (on[1] || on[0] || SESSIONS[0]).label;
+          if (tab === 'record') {
+            recordPersons = [{ name: '小安（範例）', ytId: '', gender: '女', country: 'Japan', city: '東京', note: '剛搬到東京，正在找工作，想認識這裡的朋友。', photo: '' }];
+            recordSubmitter = '你的名字'; recordSession = ses; recordSessionPicked = true;
+            renderRecordTab(el);
+          } else if (tab === 'search') {
+            searchResults = [{ name: '小安（範例）', ytId: '', gender: '女', country: 'Japan', city: '東京', session: ses, date: '上週', submitter: '夥伴', photo: '',
+              notes: [{ date: '上週', submitter: '夥伴', session: ses, text: '找到工作了，下個月開始上班。' }] }];
+            expandedId = 0; expandedNotes = new Set();
+            renderSearchTab(el);
+            el.querySelector('input[type="search"]').value = '小安';
+          } else if (tab === 'schedule') {
+            schedPersonRow = 1; schedPersonName = '你的名字'; schedStaffId = ''; schedIdentityNotice = ''; schedSubView = 'fill'; schedLoading = false;
+            schedMyFixedSessions = [ses]; schedShowHelp = false; schedShowPastWeeks = false; schedSaveState = 'saved'; schedSubmitState = ''; schedPeriods = []; schedPeriodId = null;
+            schedViewData = { period: { periodId: 'demo', startDate: days[0], endDate: days[2], published: false, sessions: [ses], openableRoles: ['IT', 'Rally', '主持'] },
+              slots: days.map(function (x) { return { date: x, session: ses }; }), entries: {}, takenRoles: {} };
+            schedLocalEntries = {};
+            schedLocalEntries[days[0] + '|' + ses] = { status: 'available', roles: [] };
+            schedLocalEntries[days[1] + '|' + ses] = { status: 'unavailable_all', roles: [] };
+            saveMyServeRole_ = function () {}; // 這支會寫 localStorage，示範時不能跑
+            renderScheduleTab(el);
+          } else {
+            linksData = [{ id: 'demo1', group: 'share', subcategory: '範例', title: '小組報名', description: '', url: '#' },
+              { id: 'demo2', group: 'share', subcategory: '範例', title: '主日直播', description: '邀請家人參與主日', url: '#' }];
+            linksLoaded = true; linksGroup = 'share';
+            renderLinksTab(el);
+          }
+        } finally {
+          [isAdmin, activeTab, recordPersons, recordSubmitter, recordSession, recordSessionPicked, searchResults, expandedId, expandedNotes,
+            schedPersonRow, schedPersonName, schedStaffId, schedIdentityNotice, schedViewData, schedLocalEntries, schedSubView, schedLoading, schedMyFixedSessions,
+            schedShowHelp, schedShowPastWeeks, schedSaveState, schedSubmitState, schedPeriods, schedPeriodId, linksData, linksLoaded, linksGroup, saveMyServeRole_] = keep;
+        }
+      }
+
+      function paint() {
+        var S = STEPS[step];
+        stage.replaceChildren();
+        var head = document.querySelector('.header').cloneNode(true);
+        var tag = head.querySelector('.header-admin-tag'); if (tag) tag.remove();
+        var nav = document.createElement('div'); nav.className = 'nav';
+        nav.insertAdjacentHTML('beforeend', '<div class="nav-inner">' + [['record', '記錄'], ['search', '查詢'], ['schedule', '排班'], ['links', '連結']].map(function (t) {
+          return '<button class="nav-btn' + (t[0] === S.tab ? ' active' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>');
+        var main = document.createElement('div'); main.className = 'main';
+        stage.append(head, nav, main);
+        draw(S.tab, main);
+        // 拿掉 id，免得真畫面用 id 找元素時找到示範的
+        stage.querySelectorAll('[id]').forEach(function (e) { e.removeAttribute('id'); });
+        targets = S.find(stage);
+
+        var last = step === STEPS.length - 1, save = last && !window.HN_STANDALONE && _lsGet_('installCard') !== 'done';
+        call.replaceChildren();
+        call.insertAdjacentHTML('beforeend', '<div class="tour-step"><b>' + (step + 1) + '</b> / ' + STEPS.length + '　' + S.label + ' · 示範畫面</div>'
+          + '<h2 id="tourTitle">' + S.title + '</h2><p id="tourText">' + S.text + '</p><div class="tour-row">'
+          + (last ? (save ? '<button class="skip" onclick="tourClose()">開始使用</button><button class="go" onclick="tourInstall()">把服事 app 存到桌面</button>' : '<button class="go" onclick="tourClose()">開始使用</button>')
+            : '<button class="skip" onclick="tourClose()">跳過</button><button class="go" onclick="tourNext()">下一步</button>') + '</div>');
+        fitKey = '';
+        layer.focus({ preventScroll: true });
+        place();
+      }
+
+      function box(els) {
+        var r = els.map(function (e) { return e.getBoundingClientRect(); });
+        var x = Math.min.apply(0, r.map(function (b) { return b.left; })) - 6, y = Math.min.apply(0, r.map(function (b) { return b.top; })) - 6;
+        return { x: x, y: y, w: Math.max.apply(0, r.map(function (b) { return b.right; })) + 6 - x, h: Math.max.apply(0, r.map(function (b) { return b.bottom; })) + 6 - y };
+      }
+      function rr(b) {
+        var r = Math.min(20, b.h / 2);
+        return 'M' + (b.x + r) + ' ' + b.y + 'h' + (b.w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (b.h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + r
+          + 'h' + -(b.w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + -r + 'v' + -(b.h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + -r + 'z';
+      }
+      // 每一幀都重新量：字型載入、轉向、改視窗大小，圈和說明卡都要跟著目標走
+      function place() {
+        var vw = innerWidth, vh = innerHeight, ch = call.offsetHeight, cw = call.offsetWidth, b = box(targets[0]);
+        var key = [vw, vh, ch, Math.round(b.h)].join();
+        if (key !== fitKey) { // 目標加說明卡放不下，才把示範畫面往上捲；有第二個圈（手冊）時最多捲到它還看得到
+          fitKey = key; stage.scrollTop = 0; b = box(targets[0]);
+          var over = b.y + b.h + 14 + ch + 14 - vh, room = b.y - stage.querySelector('.nav').offsetHeight - 8;
+          if (targets.length > 1) room = Math.min(room, box(targets[1]).y - 4);
+          if (over > 0) { stage.scrollTop = Math.min(over, Math.max(0, room)); b = box(targets[0]); }
+        }
+        var holes = [b].concat(targets.slice(1).map(box)), d = holes.map(rr).join('');
+        path.setAttribute('d', 'M0 0H' + vw + 'V' + vh + 'H0z' + d); rings.setAttribute('d', d);
+        var top = b.y + b.h + 14, side = 'below';
+        if (top + ch + 12 > vh) { if (b.y - 14 - ch >= 12 && targets.length === 1) { top = b.y - 14 - ch; side = 'above'; } else { top = vh - ch - 12; side = 'free'; } }
+        var cx = b.x + b.w / 2, left = Math.min(Math.max(16, cx - cw / 2), vw - cw - 16);
+        call.className = 'tour-call ' + side;
+        call.style.top = top + 'px'; call.style.left = left + 'px'; call.style.setProperty('--ax', (cx - left) + 'px');
+      }
+      function loop() { if (!layer) return; place(); raf = requestAnimationFrame(loop); }
+
+      function teardown() {
+        if (!layer) return;
+        cancelAnimationFrame(raf);
+        stage.remove(); layer.remove(); stage = layer = null;
+        inerted.forEach(function (e) { e.inert = false; }); inerted = [];
+        document.documentElement.style.overflow = prevOverflow;
+        if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+      }
+      window.tourOpen = function () {
+        if (layer) return;
+        prevFocus = document.activeElement; if (prevFocus && prevFocus.blur) prevFocus.blur();
+        inerted = Array.prototype.filter.call(document.body.children, function (e) { return !e.inert && !/^(SCRIPT|DATALIST)$/.test(e.tagName); });
+        inerted.forEach(function (e) { e.inert = true; });
+        prevOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';
+        stage = document.createElement('div'); stage.className = 'tour-stage'; stage.inert = true; stage.setAttribute('aria-hidden', 'true');
+        layer = document.createElement('div'); layer.className = 'tour-layer'; layer.tabIndex = -1;
+        layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-modal', 'true'); layer.setAttribute('aria-labelledby', 'tourTitle'); layer.setAttribute('aria-describedby', 'tourText');
+        layer.insertAdjacentHTML('beforeend', '<svg class="tour-mask" aria-hidden="true"><path fill="#141C20" fill-opacity=".66" fill-rule="evenodd"/><path fill="none" stroke="#FFCC32" stroke-width="3"/></svg><div class="tour-call"></div>');
+        path = layer.querySelectorAll('path')[0]; rings = layer.querySelectorAll('path')[1]; call = layer.querySelector('.tour-call');
+        document.body.append(stage, layer);
+        step = 0; paint(); raf = requestAnimationFrame(loop);
+      };
+      window.tourAbort = teardown; // 沒看完就被中斷，不算看過
+      window.tourClose = function () { _lsSet_('tour', 'done'); teardown(); };
+      window.tourNext = function () { if (step < STEPS.length - 1) { step++; paint(); } };
+      window.tourInstall = function () { window.tourClose(); installOpen(); };
+      document.addEventListener('keydown', function (e) { if (layer && e.key === 'Escape') window.tourClose(); });
+
+      if (!_lsGet_('staffKey') || window.HN_A2HS || document.getElementById('installOv')) return;
+      if (location.hash === '#tour') { history.replaceState(null, '', location.pathname); window.tourOpen(); }
+      else if (_lsGet_('tour') === 'show') window.tourOpen();
+    })();
+  </script>
+
+  <script>
+    // ============================================================
     // service worker 註冊 ＋ 更新機制
     // 規格：my-agent/100_Todo/projects/hope-nation-perf/SPEC.md §3-A
     //
@@ -5413,7 +5586,7 @@ function toggleRole() {
     // ============================================================
     (function () {
       // 這三個值必須同步：本檔的 VERSION、sw.js 的 VERSION、version.json 的 version
-      var VERSION = '2026-12-30·6c0b26';
+      var VERSION = '2026-12-30·e6a9d8';
       var applying = false;
 
       function showUpdatedToast(ver) {

@@ -231,6 +231,8 @@
 
     .install-link { display: block; width: fit-content; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--text2); text-decoration: underline; text-underline-offset: 3px; }
     .install-link[hidden] { display: none; }
+    #tourLink { padding-bottom: 12px; }
+    #tourLink:has(+ [hidden]) { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
 
     @media (prefers-reduced-motion: reduce) { .chapter-btn svg, .sec-btn > svg, .case-q svg { transition: none; } }
   </style>
@@ -252,7 +254,8 @@
   </div>
 
   <!-- 已經從桌面打開的人不用看到 -->
-  <a class="install-link" id="installLink" href="./#install">把服事工具存到桌面</a>
+  <a class="install-link" id="tourLink" href="./#tour">再看一次使用教學</a>
+  <a class="install-link" id="installLink" href="./#install">把服事 app 存到桌面</a>
   <script>
     document.getElementById('installLink').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   </script>
